@@ -39,14 +39,14 @@ namespace CardboardXR.Demos.Duell
 
         public static Werte Von(Technik t) => t switch
         {
-            Technik.Funke => new Werte(t, Element.Feuer, 12f, 8, 9f, 0.12f, false),
-            Technik.Flammenwurf => new Werte(t, Element.Feuer, 30f, 20, 8f, 0.22f, false),
-            Technik.Felsstoss => new Werte(t, Element.Erde, 30f, 18, 4.5f, 0.25f, true),
-            Technik.Steinfaust => new Werte(t, Element.Erde, 20f, 14, 9f, 0.18f, false),
+            Technik.Funke => new Werte(t, Element.Feuer, 12f, 8, 11f, 0.12f, false),
+            Technik.Flammenwurf => new Werte(t, Element.Feuer, 30f, 20, 9.5f, 0.22f, false),
+            Technik.Felsstoss => new Werte(t, Element.Erde, 30f, 18, 5.5f, 0.25f, true),
+            Technik.Steinfaust => new Werte(t, Element.Erde, 20f, 14, 11f, 0.18f, false),
             Technik.Steinwand => new Werte(t, Element.Erde, 25f, 0, 0f, 0f, true),
-            Technik.Feuerball => new Werte(t, Element.Feuer, 0f, 10, 5.5f, 0.16f, false),
-            Technik.Felswurf => new Werte(t, Element.Erde, 0f, 14, 6.5f, 0.2f, false),
-            Technik.Erdwelle => new Werte(t, Element.Erde, 0f, 16, 3.6f, 0.22f, true),
+            Technik.Feuerball => new Werte(t, Element.Feuer, 0f, 10, 6.5f, 0.16f, false),
+            Technik.Felswurf => new Werte(t, Element.Erde, 0f, 14, 7.5f, 0.2f, false),
+            Technik.Erdwelle => new Werte(t, Element.Erde, 0f, 16, 4.8f, 0.22f, true),
             _ => new Werte(t, Element.Feuer, 0f, 0, 0f, 0f, false),
         };
 

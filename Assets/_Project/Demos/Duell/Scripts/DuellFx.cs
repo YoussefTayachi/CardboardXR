@@ -6,7 +6,7 @@ namespace CardboardXR.Demos.Duell
     // Staub, Funken, Licht. Alles in Metern in der Welt.
     public static class DuellFx
     {
-        public static Material Fels, Leuchten, Flaeche, Flamme, FlammeHell, Rauch, Glut, Punkt;
+        public static Material Fels, FelsGlas, Leuchten, Flaeche, Flamme, FlammeHell, Rauch, Glut, Punkt, Spur, Ring;
         static MaterialPropertyBlock s_Block;
         static Mesh[] s_Felsen;
 
@@ -104,6 +104,7 @@ namespace CardboardXR.Demos.Duell
             main.loop = loop;
             main.playOnAwake = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -138,52 +139,107 @@ namespace CardboardXR.Demos.Duell
             return g;
         }
 
-        // Eine brennende Kugel, die an parent hängt: Flammenzungen, heißer Kern, Glutfunken, Licht.
-        // groesse ist der Durchmesser in m.
+        // Eine brennende Kugel im Anime-Stil, die an parent hängt: weiß glühender Kern, darum satte
+        // orange Flammenzungen, die nach außen ins Rot gehen, ein weiter weicher Lichthof, Glutfunken
+        // und ein Punktlicht, das den Raum färbt. groesse ist der Durchmesser in m.
         public static void Feuerkugel(Transform parent, float groesse)
         {
-            var ps = Neu(parent, "Flammen", true, Flamme, 26f);
+            Hof(parent, groesse * 3.2f, new Color(1f, 0.45f, 0.1f, 0.35f));
+            Hof(parent, groesse * 1.4f, new Color(1f, 0.85f, 0.55f, 0.7f));
+
+            var ps = Neu(parent, "Flammen", true, Flamme, 30f);
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.4f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.9f, groesse * 1.4f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.38f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.8f, groesse * 1.3f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.gravityModifier = -0.15f;
-            var em = ps.emission; em.rateOverTime = 55f;
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = groesse * 0.25f;
+            main.gravityModifier = -0.25f;
+            var em = ps.emission; em.rateOverTime = 70f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = groesse * 0.22f;
             var col = ps.colorOverLifetime; col.enabled = true;
-            col.color = Verlauf(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.42f, 0.06f), new Color(0.6f, 0.1f, 0.02f));
-            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 0.3f));
+            col.color = Verlauf(new Color(1f, 0.9f, 0.5f), new Color(1f, 0.45f, 0.05f), new Color(0.75f, 0.08f, 0.02f));
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.2f));
+            var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
             ps.Play();
 
-            var kern = Neu(parent, "Kern", true, FlammeHell, 26f);
+            var kern = Neu(parent, "Kern", true, FlammeHell, 30f);
             var mk = kern.main;
-            mk.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.25f);
+            mk.startLifetime = new ParticleSystem.MinMaxCurve(0.12f, 0.2f);
             mk.startSpeed = 0f;
-            mk.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.6f, groesse * 0.9f);
+            mk.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.55f, groesse * 0.8f);
             mk.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             mk.simulationSpace = ParticleSystemSimulationSpace.Local;
-            var ek = kern.emission; ek.rateOverTime = 40f;
+            var ek = kern.emission; ek.rateOverTime = 50f;
             var sk = kern.shape; sk.enabled = false;
-            var ck = kern.colorOverLifetime; ck.enabled = true; ck.color = Blende(new Color(1f, 0.8f, 0.45f));
+            var ck = kern.colorOverLifetime; ck.enabled = true; ck.color = Blende(new Color(1f, 0.97f, 0.85f));
             kern.Play();
 
             var funken = Neu(parent, "Glut", true, Glut, 30f);
             var m2 = funken.main;
-            m2.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.8f);
-            m2.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
-            m2.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.08f, groesse * 0.16f);
-            m2.gravityModifier = -0.1f;
-            var e2 = funken.emission; e2.rateOverTime = 25f;
+            m2.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.8f);
+            m2.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 1.2f);
+            m2.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.06f, groesse * 0.13f);
+            m2.gravityModifier = -0.15f;
+            var e2 = funken.emission; e2.rateOverTime = 35f;
             var s2 = funken.shape; s2.shapeType = ParticleSystemShapeType.Sphere; s2.radius = groesse * 0.3f;
-            var n2 = funken.noise; n2.enabled = true; n2.strength = 0.4f; n2.frequency = 2f;
-            var c2 = funken.colorOverLifetime; c2.enabled = true; c2.color = Blende(new Color(1f, 0.7f, 0.3f));
+            var n2 = funken.noise; n2.enabled = true; n2.strength = 0.5f; n2.frequency = 2.5f;
+            var c2 = funken.colorOverLifetime; c2.enabled = true; c2.color = Blende(new Color(1f, 0.75f, 0.35f));
+            var r2 = funken.GetComponent<ParticleSystemRenderer>(); r2.renderMode = ParticleSystemRenderMode.Stretch; r2.velocityScale = 0.06f; r2.lengthScale = 1.2f;
             funken.Play();
 
             var licht = new GameObject("Licht").AddComponent<Light>();
             licht.transform.SetParent(parent, false);
             licht.type = LightType.Point; licht.color = new Color(1f, 0.55f, 0.2f);
-            licht.range = 1.2f + groesse * 4f; licht.intensity = 1.6f; licht.shadows = LightShadows.None;
+            licht.range = 1.5f + groesse * 5f; licht.intensity = 2.2f; licht.shadows = LightShadows.None;
+            licht.gameObject.AddComponent<Flackern>().Licht = licht;
+        }
+
+        // Weicher Lichthof: ein großer additiver Punkt, der leicht pulsiert.
+        public static ParticleSystem Hof(Transform parent, float groesse, Color farbe)
+        {
+            var ps = Neu(parent, "Hof", true, Punkt);
+            var main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startLifetime = 0.35f; main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.85f, groesse * 1.1f);
+            main.startColor = farbe; main.maxParticles = 12;
+            var em = ps.emission; em.rateOverTime = 24f;
+            var sh = ps.shape; sh.enabled = false;
+            var col = ps.colorOverLifetime; col.enabled = true; col.color = Blende(Color.white);
+            ps.Play();
+            return ps;
+        }
+
+        // Leuchtende Spur hinter einem Geschoss.
+        public static TrailRenderer Leuchtspur(Transform parent, float breite, Color vorn, Color hinten, float dauer)
+        {
+            var tr = parent.gameObject.AddComponent<TrailRenderer>();
+            tr.sharedMaterial = Spur;
+            tr.time = dauer; tr.minVertexDistance = 0.03f;
+            tr.widthCurve = new AnimationCurve(new Keyframe(0f, breite), new Keyframe(1f, 0f));
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(vorn, 0f), new GradientColorKey(hinten, 1f) },
+                new[] { new GradientAlphaKey(vorn.a, 0f), new GradientAlphaKey(0f, 1f) });
+            tr.colorGradient = g;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            tr.numCapVertices = 4;
+            return tr;
+        }
+
+        // Druckwelle: ein Ring, der sich schnell ausbreitet und verblasst, senkrecht zu richtung.
+        public static void Druckwelle(Vector3 pos, Vector3 richtung, float bis, Color farbe, float dauer = 0.35f)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.name = "Druckwelle";
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.LookRotation(richtung.sqrMagnitude > 1e-4f ? richtung : Vector3.up);
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = Ring;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var w = go.AddComponent<Welle>();
+            w.Bis = bis; w.Dauer = dauer; w.Farbe = farbe;
         }
 
         // Kurzer Funkenregen, wenn die Flamme entsteht (Schnipsen).
@@ -202,7 +258,8 @@ namespace CardboardXR.Demos.Duell
             var col = ps.colorOverLifetime; col.enabled = true; col.color = Verlauf(Color.white, new Color(1f, 0.8f, 0.4f), new Color(1f, 0.4f, 0.1f));
             var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1.5f;
             ps.Play();
-            Blitz(pos, new Color(1f, 0.7f, 0.3f), 2.5f, 1.5f);
+            Blitz(pos, new Color(1f, 0.7f, 0.3f), 4f, 2f);
+            Druckwelle(pos, Vector3.up, 0.35f, new Color(1f, 0.75f, 0.35f, 0.9f), 0.25f);
             Object.Destroy(go, 1f);
         }
 
@@ -226,7 +283,10 @@ namespace CardboardXR.Demos.Duell
             ps.Play();
             Staubwolke(go.transform, groesse * 1.5f, new Color(0.18f, 0.16f, 0.15f), 10);
             Splitter(go.transform, groesse, Glut, new Color(1f, 0.7f, 0.3f), 30);
-            Blitz(pos, new Color(1f, 0.5f, 0.15f), 4f, 2.5f);
+            Blitz(pos, new Color(1f, 0.5f, 0.15f), 6f, 3.5f);
+            Druckwelle(pos, Vector3.up, groesse * 5f, new Color(1f, 0.6f, 0.2f, 0.9f), 0.35f);
+            var hof = Hof(go.transform, groesse * 6f, new Color(1f, 0.55f, 0.15f, 0.5f));
+            var hm = hof.main; hm.loop = false; hm.duration = 0.15f;
             Object.Destroy(go, 2.5f);
         }
 
@@ -237,6 +297,7 @@ namespace CardboardXR.Demos.Duell
             go.transform.position = pos;
             Staubwolke(go.transform, groesse * 2f, new Color(0.55f, 0.48f, 0.4f), 14);
             Splitter(go.transform, groesse, Punkt, new Color(0.35f, 0.3f, 0.26f), 24);
+            Druckwelle(pos, Vector3.up, groesse * 4f, new Color(0.75f, 0.65f, 0.5f, 0.6f), 0.4f);
             for (var i = 0; i < 5; i++)
             {
                 var b = Felsbrocken(null, Vector3.one * groesse * Random.Range(0.25f, 0.45f), Random.Range(0, 6), "Splitter");
@@ -333,7 +394,59 @@ namespace CardboardXR.Demos.Duell
             go.transform.position = pos;
             var l = go.AddComponent<Light>();
             l.type = LightType.Point; l.color = c; l.range = reichweite; l.intensity = staerke; l.shadows = LightShadows.None;
-            Object.Destroy(go, 0.25f);
+            go.AddComponent<Verglimmen>().Dauer = 0.35f;
+        }
+    }
+
+    // Ring der Druckwelle: wächst mit abnehmendem Tempo und verblasst.
+    public class Welle : MonoBehaviour
+    {
+        public float Bis = 1f, Dauer = 0.35f;
+        public Color Farbe = Color.white;
+        float m_Ab;
+        Renderer m_R;
+
+        void Start() { m_Ab = Time.time; m_R = GetComponent<Renderer>(); Update(); }
+
+        void Update()
+        {
+            var a = Mathf.Clamp01((Time.time - m_Ab) / Dauer);
+            var e = 1f - (1f - a) * (1f - a) * (1f - a);
+            transform.localScale = Vector3.one * Mathf.Max(0.01f, Bis * 2f * e);
+            DuellFx.Faerben(m_R, new Color(Farbe.r, Farbe.g, Farbe.b, Farbe.a * (1f - a)));
+            if (a >= 1f) Destroy(gameObject);
+        }
+    }
+
+    // Licht, das wie Feuer flackert.
+    public class Flackern : MonoBehaviour
+    {
+        public Light Licht;
+        float m_Basis = -1f, m_Saat;
+
+        void Update()
+        {
+            if (Licht == null) return;
+            if (m_Basis < 0f) { m_Basis = Licht.intensity; m_Saat = Random.value * 10f; }
+            var t = Time.time * 9f + m_Saat;
+            Licht.intensity = m_Basis * (0.8f + 0.25f * Mathf.PerlinNoise(t, 0.3f) + 0.1f * Mathf.Sin(t * 2.3f));
+        }
+    }
+
+    // Lichtblitz, der weich ausgeht statt hart abzuschalten.
+    public class Verglimmen : MonoBehaviour
+    {
+        public float Dauer = 0.3f;
+        float m_Ab, m_Start;
+        Light m_L;
+
+        void Start() { m_Ab = Time.time; m_L = GetComponent<Light>(); m_Start = m_L.intensity; }
+
+        void Update()
+        {
+            var a = (Time.time - m_Ab) / Dauer;
+            if (a >= 1f) { Destroy(gameObject); return; }
+            m_L.intensity = m_Start * (1f - a) * (1f - a);
         }
     }
 }

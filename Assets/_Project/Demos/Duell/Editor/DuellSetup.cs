@@ -38,6 +38,34 @@ namespace ProjectBootstrap
             fels.SetFloat("_Metallic", 0f);
             StereoBuilder.SaveAsset(fels, $"{folder}/Fels.mat");
 
+            // Durchscheinender Fels für die eigene Wand des Spielers
+            var felsGlas = new Material(Shader.Find(LitShaderName)) { name = "Fels Glas" };
+            felsGlas.SetTexture("_BaseMap", steinTextur);
+            felsGlas.SetColor("_BaseColor", new Color(0.75f, 0.68f, 0.6f, 0.42f));
+            felsGlas.SetFloat("_Smoothness", 0.2f);
+            felsGlas.SetFloat("_Surface", 1f);
+            felsGlas.SetFloat("_Blend", 0f);
+            felsGlas.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            felsGlas.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            felsGlas.SetFloat("_ZWrite", 0f);
+            felsGlas.SetOverrideTag("RenderType", "Transparent");
+            felsGlas.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            felsGlas.renderQueue = (int)RenderQueue.Transparent;
+            StereoBuilder.SaveAsset(felsGlas, $"{folder}/Fels Glas.mat");
+
+            // Figur des Bändigers mit Anime-Shader
+            var toon = AssetDatabase.LoadAssetAtPath<Shader>($"{folder}/Shader/DuellToon.shader");
+            var haut = Toon(toon, "Haut", $"{folder}/Modelle/Haut_Farbe.png", Color.white, new Color(0.62f, 0.42f, 0.42f), new Color(1f, 0.55f, 0.25f, 0.55f), folder);
+            var haare = Toon(toon, "Haare", $"{folder}/Modelle/Haare_Farbe.png", new Color(0.12f, 0.09f, 0.1f), new Color(0.5f, 0.4f, 0.5f), new Color(1f, 0.45f, 0.15f, 0.5f), folder);
+            var augen = Toon(toon, "Augen", $"{folder}/Modelle/Augen_Farbe.png", Color.white, new Color(0.8f, 0.8f, 0.8f), new Color(0f, 0f, 0f, 0f), folder);
+            var oberteil = Toon(toon, "Oberteil", null, new Color(0.78f, 0.12f, 0.08f), new Color(0.5f, 0.3f, 0.45f), new Color(1f, 0.6f, 0.2f, 0.7f), folder);
+            var hose = Toon(toon, "Hose", null, new Color(0.16f, 0.14f, 0.18f), new Color(0.55f, 0.5f, 0.65f), new Color(1f, 0.5f, 0.2f, 0.45f), folder);
+            var guertel = Toon(toon, "Guertel", null, new Color(1f, 0.7f, 0.2f), new Color(0.6f, 0.45f, 0.4f), new Color(1f, 0.85f, 0.4f, 0.6f), folder);
+
+            // Spur und Ring: weiche Formen aus Code, additiv
+            var spur = Partikel(teilchenShader(), "Spur", null, true, folder, Streifen(), "Streifen");
+            var ring = Partikel(teilchenShader(), "Ring", null, true, folder, RingTextur(), "RingTextur");
+
             var leuchten = new Material(DemoAssets.Unlit) { name = "Leuchten" };
             leuchten.SetColor("_BaseColor", new Color(1f, 0.6f, 0.2f));
             StereoBuilder.SaveAsset(leuchten, $"{folder}/Leuchten.mat");
@@ -61,6 +89,16 @@ namespace ProjectBootstrap
             var so = new SerializedObject(demo);
             so.FindProperty("m_Anker").objectReferenceValue = ankerPrefab;
             so.FindProperty("m_Fels").objectReferenceValue = fels;
+            so.FindProperty("m_FelsGlas").objectReferenceValue = felsGlas;
+            so.FindProperty("m_Spur").objectReferenceValue = spur;
+            so.FindProperty("m_Ring").objectReferenceValue = ring;
+            so.FindProperty("m_Figur").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/Modelle/Baendiger.fbx");
+            so.FindProperty("m_Haut").objectReferenceValue = haut;
+            so.FindProperty("m_Haare").objectReferenceValue = haare;
+            so.FindProperty("m_Augen").objectReferenceValue = augen;
+            so.FindProperty("m_Oberteil").objectReferenceValue = oberteil;
+            so.FindProperty("m_Hose").objectReferenceValue = hose;
+            so.FindProperty("m_Guertel").objectReferenceValue = guertel;
             so.FindProperty("m_Leuchten").objectReferenceValue = leuchten;
             so.FindProperty("m_Flaeche").objectReferenceValue = flaeche;
             so.FindProperty("m_Flamme").objectReferenceValue = flamme;
@@ -104,10 +142,56 @@ namespace ProjectBootstrap
             return P(u, v) * (1 - u) * (1 - v) + P(u + 1, v) * u * (1 - v) + P(u, v + 1) * (1 - u) * v + P(u + 1, v + 1) * u * v;
         }
 
-        static Material Partikel(Shader shader, string name, string textur, bool additiv, string folder)
+        static Shader teilchenShader() => Shader.Find(ParticleShaderName);
+
+        static Material Toon(Shader shader, string name, string textur, Color toenung, Color schatten, Color rand, string folder)
         {
             var m = new Material(shader) { name = name };
             if (textur != null) m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(textur));
+            m.SetColor("_BaseColor", toenung);
+            m.SetColor("_ShadeColor", schatten);
+            m.SetColor("_RimColor", rand);
+            m.SetFloat("_OutlineWidth", name == "Augen" ? 0f : 0.0045f);
+            return StereoBuilder.SaveAsset(m, $"{folder}/Figur {name}.mat");
+        }
+
+        // Weißer Streifen, der zu den Rändern weich ausläuft: für Leuchtspuren.
+        static Texture2D Streifen()
+        {
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Streifen", wrapMode = TextureWrapMode.Clamp };
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var d = Mathf.Abs((y + 0.5f) / n * 2f - 1f);
+                    var a = Mathf.Pow(Mathf.Clamp01(1f - d), 1.6f);
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            t.Apply(true);
+            return t;
+        }
+
+        // Ring mit hellem Innenrand und weichem Auslauf: für Druckwellen.
+        static Texture2D RingTextur()
+        {
+            const int n = 128;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "RingTextur", wrapMode = TextureWrapMode.Clamp };
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)) / (n / 2f);
+                    var a = d > 1f ? 0f : Mathf.Exp(-Mathf.Pow((d - 0.86f) / 0.07f, 2f)) + 0.15f * Mathf.Clamp01((d - 0.5f) / 0.36f) * (d < 0.86f ? 1f : 0f);
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(a)));
+                }
+            t.Apply(true);
+            return t;
+        }
+
+        static Material Partikel(Shader shader, string name, string textur, bool additiv, string folder, Texture2D eigene = null, string eigenerName = null)
+        {
+            var m = new Material(shader) { name = name };
+            if (textur != null) m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(textur));
+            else if (eigene != null) m.SetTexture("_BaseMap", StereoBuilder.SaveAsset(eigene, $"{folder}/{eigenerName}.asset"));
             else m.SetTexture("_BaseMap", StereoBuilder.SaveAsset(WeicherPunkt(), $"{folder}/Punkt.asset"));
             m.SetColor("_BaseColor", Color.white);
             Durchsichtig(m, additiv);
@@ -147,11 +231,26 @@ namespace ProjectBootstrap
         }
     }
 
-    // Flipbooks im Duell-Ordner: durchsichtig und ohne Wiederholung am Rand.
+    // Figur des Bändigers: Legacy-Animationen, die das Spiel per Name abspielt, keine Materialien aus der
+    // Datei. Flipbooks durchsichtig und ohne Wiederholung am Rand, Normalenkarte als solche.
     class DuellImport : AssetPostprocessor
     {
+        void OnPreprocessModel()
+        {
+            if (!assetPath.Contains("/Demos/Duell/Modelle/")) return;
+            var mi = (ModelImporter)assetImporter;
+            mi.animationType = ModelImporterAnimationType.Legacy;
+            mi.importAnimation = true;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            mi.importCameras = false;
+            mi.importLights = false;
+            mi.globalScale = 1f;
+        }
+
         void OnPreprocessTexture()
         {
+            if (assetPath.Contains("/Demos/Duell/Modelle/") && assetPath.EndsWith("_Normal.png"))
+                ((TextureImporter)assetImporter).textureType = TextureImporterType.NormalMap;
             if (!assetPath.Contains("/Demos/Duell/Fx/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.alphaIsTransparency = true;

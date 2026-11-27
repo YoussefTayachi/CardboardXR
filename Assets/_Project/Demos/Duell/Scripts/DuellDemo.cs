@@ -8,8 +8,9 @@ using UnityEngine.InputSystem;
 
 namespace CardboardXR.Demos.Duell
 {
-    // Elementduell: du gegen den Felsgeist, eins gegen eins in deinem Zimmer. Schau auf den Boden dort,
-    // wo er stehen soll (3 bis 4 m vor dir), und pinche. Dann kämpfst du mit dem Körper:
+    // Elementduell: du gegen einen anderen Bändiger, eins gegen eins in deinem Zimmer. Schau auf den Boden
+    // in die Richtung, in der er stehen soll, und pinche: er steht dann mindestens 5 m entfernt. Dann
+    // kämpfst du mit dem Körper:
     // - Schnipsen (Mikrofon): eine Flamme entsteht über deiner Hand. Stoß die Hand nach vorn und sie
     //   fliegt als Flammenwurf. Wirfst du nicht, fliegt sie nach kurzer Zeit als Funkenschlag los.
     // - Stampfen (Beschleunigungssensor): eine Welle aus Steinstacheln läuft zum Gegner.
@@ -21,7 +22,9 @@ namespace CardboardXR.Demos.Duell
     public class DuellDemo : Demo
     {
         [SerializeField] GameObject m_Anker;
-        [SerializeField] Material m_Fels, m_Leuchten, m_Flaeche, m_Flamme, m_FlammeHell, m_Rauch, m_Glut, m_Punkt;
+        [SerializeField] Material m_Fels, m_FelsGlas, m_Leuchten, m_Flaeche, m_Flamme, m_FlammeHell, m_Rauch, m_Glut, m_Punkt, m_Spur, m_Ring;
+        [SerializeField] GameObject m_Figur;
+        [SerializeField] Material m_Haut, m_Haare, m_Augen, m_Oberteil, m_Hose, m_Guertel;
 
         const float k_Sperre = 0.45f;          // s nach einer Technik
         const float k_FlammeHaelt = 1.6f;      // s, dann fliegt die Flamme von selbst
@@ -68,6 +71,9 @@ namespace CardboardXR.Demos.Duell
             m_Core = core;
             DuellFx.Fels = m_Fels; DuellFx.Leuchten = m_Leuchten; DuellFx.Flaeche = m_Flaeche; DuellFx.Flamme = m_Flamme;
             DuellFx.FlammeHell = m_FlammeHell; DuellFx.Rauch = m_Rauch; DuellFx.Glut = m_Glut; DuellFx.Punkt = m_Punkt;
+            DuellFx.FelsGlas = m_FelsGlas; DuellFx.Spur = m_Spur; DuellFx.Ring = m_Ring;
+            Baendiger.Vorlage = m_Figur; Baendiger.Haut = m_Haut; Baendiger.Haare = m_Haare; Baendiger.Augen = m_Augen;
+            Baendiger.Oberteil = m_Oberteil; Baendiger.Hose = m_Hose; Baendiger.Guertel = m_Guertel;
             DuellKlang.Erzeugen();
             // Core hat keinen AudioListener: ohne ihn bleibt alles stumm.
             if (FindAnyObjectByType<AudioListener>() == null) core.Head.gameObject.AddComponent<AudioListener>();
@@ -260,7 +266,8 @@ namespace CardboardXR.Demos.Duell
             var pos = anHand ? m_HandPos + kopf.up * 0.07f : kopf.position + kopf.forward * 0.45f - kopf.up * 0.12f + kopf.right * 0.12f;
             m_Handflamme = new GameObject("Handflamme");
             m_Handflamme.transform.position = pos;
-            DuellFx.Feuerkugel(m_Handflamme.transform, 0.16f);
+            DuellFx.Feuerkugel(m_Handflamme.transform, 0.17f);
+            m_Handflamme.AddComponent<Aufploppen>();
             DuellFx.Entzuenden(pos);
             DuellKlang.Spielen(DuellKlang.Zuenden, pos, 0.9f);
             m_FlammeSeit = Time.time;
@@ -318,7 +325,7 @@ namespace CardboardXR.Demos.Duell
         {
             const float abstand = 1.5f;
             m_Hinweis = WorldUi.Panel("Duell Hinweis", transform, new Vector2(480f, 130f), abstand);
-            M3.Text("Text", m_Hinweis, "Schau auf den Boden dort, wo dein Gegner stehen soll,\netwa 3 bis 4 m vor dir, und pinche.",
+            M3.Text("Text", m_Hinweis, "Schau auf den Boden in die Richtung, in der dein Gegner\nstehen soll, und pinche. Er steht dann gut 5 m entfernt.",
                 M3Theme.Type.BodyLarge, Vector2.zero, new Vector2(450f, 100f));
             WorldUi.PlaceInFront(m_Hinweis, m_Core.Head, abstand, -12f);
         }
@@ -326,7 +333,7 @@ namespace CardboardXR.Demos.Duell
         // Panel links unten, damit es den Gegner nicht verdeckt.
         void BauePanel()
         {
-            const float abstand = 1.3f;
+            const float abstand = 1.7f;
             m_Panel = WorldUi.Panel("Duell Panel", transform, new Vector2(440f, 400f), abstand);
             m_Status = M3.Text("Status", m_Panel, "", M3Theme.Type.TitleMedium, new Vector2(0f, 150f), new Vector2(410f, 40f));
             m_Meldung = M3.Text("Meldung", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, 110f), new Vector2(410f, 40f));
@@ -339,7 +346,7 @@ namespace CardboardXR.Demos.Duell
             m_Sensoren = M3.Text("Sensoren", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -122f), new Vector2(420f, 44f));
             M3.Text("Tipp", m_Panel, "Schnipsen, dann Hand nach vorn: Feuer · Stampfen: Fels\nFaust nach vorn: Steinfaust · Hand offen halten: Wand",
                 M3Theme.Type.BodyMedium, new Vector2(0f, -170f), new Vector2(420f, 44f));
-            WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -20f, -40f);
+            WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -28f, -55f);
         }
 
         void Versetzen()
