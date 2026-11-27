@@ -29,6 +29,7 @@ tags: [vrgames/thema]
 - Tripo-Guthaben war leer, Hugging-Face-Kontingent reicht für ein Modell pro Tag, hy3d.tencent.ai für fünf.
 
 ## Spiel
+- **Kein Ton in der ganzen App:** Core-Szene und Kamerabau haben keinen `AudioListener`. Jede Demo mit Ton hängt sich einen an `core.Head` (wenn keiner da ist) und entfernt ihn beim Verlassen. Dazu verstummt Unity auf iOS mit dem Lautlos-Schalter (Kategorie Ambient): Plugin `Plugins/iOS/KampfAudio.mm` setzt die Audiositzung auf Wiedergabe. Plugin-`.meta` von Hand auf iOS stellen, die automatische war leer.
 - Partikel an Knochen hängen dreht sie mit der Knochenachse: Flammenwurf flog nach oben. Nur der Position folgen.
 - Additives Feuer auf hellem Grund wirkt blass, Alpha mit sattem Orange plus additivem Kern sieht nach Feuer aus.
 - Bildfiguren (Billboards) reichen für einen Prototyp, in Mixed Reality (herumgehen) sind sie zu flach.

@@ -34,6 +34,17 @@ namespace CardboardXR.Demos.Kampf
         string m_LetzteGeste = "";
         TMP_Text m_HandAnzeige;
         AudioSource m_MusikQuelle;
+        AudioListener m_EigenesOhr;
+
+        // Messwerte für das Protokoll, jede Sekunde eine Zeile, damit sich die Gesten an echte
+        // Bewegungen anpassen lassen.
+        float m_MessungAb;
+        int m_BilderGesamt, m_BilderMitHand, m_Zeigehaende;
+        float m_MaxSeitlich, m_MaxRunter, m_MinSichtWinkel = 999f;
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void KampfAudioWiedergabe();
+#endif
 
         CoreServices m_Core;
         KampfSpiel m_Spiel;
@@ -51,6 +62,12 @@ namespace CardboardXR.Demos.Kampf
             core.Placer.Placed += OnPlatziert;
             if (core.Settings != null) core.Settings.OpenChanged += OnEinstellungen;
             PinchRouter.Handler = this;
+            // Core hat kein AudioListener, ohne ihn ist jeder Ton stumm. Für die Demo an den Kopf hängen.
+            if (FindAnyObjectByType<AudioListener>() == null)
+                m_EigenesOhr = core.Head.gameObject.AddComponent<AudioListener>();
+#if UNITY_IOS && !UNITY_EDITOR
+            KampfAudioWiedergabe();
+#endif
             if (m_Musik != null)
             {
                 m_MusikQuelle = gameObject.AddComponent<AudioSource>();
@@ -67,6 +84,7 @@ namespace CardboardXR.Demos.Kampf
             core.Placer.Placed -= OnPlatziert;
             if (core.Settings != null) core.Settings.OpenChanged -= OnEinstellungen;
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
+            if (m_EigenesOhr != null) Destroy(m_EigenesOhr);
             Debug.Log("[Kampf] Verlassen");
         }
 
@@ -121,6 +139,7 @@ namespace CardboardXR.Demos.Kampf
             var hand = m_Core.HandTracker;
             var t = Time.time;
             var erkannt = hand != null && hand.IsTracking && !hand.IsPaused;
+            Messen(erkannt);
             if (m_HandAnzeige != null)
                 m_HandAnzeige.text = (erkannt ? "Hand erkannt" : "Keine Hand") + (m_LetzteGeste.Length > 0 ? "   ·   zuletzt: " + m_LetzteGeste : "");
             if (!m_Spiel.Laeuft || m_Spiel.Pausiert) { m_Handweg.Clear(); m_ZeigenSeit = -1f; return; }
@@ -149,6 +168,41 @@ namespace CardboardXR.Demos.Kampf
 
             var geste = KampfGesten.Schwung(m_Handweg, m_Core.Head.right, Vector3.up);
             if (geste != Geste.Keine) Ausloesen(geste);
+        }
+
+        // Sammelt je Sekunde: wie oft die Hand erkannt ist, wie schnell sie sich höchstens bewegt hat,
+        // wie oft eine Zeigehand erkannt wurde und wie nah die Fingerspitze dem Gegner kam.
+        void Messen(bool erkannt)
+        {
+            var t = Time.time;
+            m_BilderGesamt++;
+            if (erkannt)
+            {
+                m_BilderMitHand++;
+                var j = m_Core.HandTracker.Joints;
+                if (KampfGesten.IstZeigehand(j)) m_Zeigehaende++;
+                if (m_Spiel != null)
+                {
+                    var auge = m_Core.Head.position;
+                    var ziel = m_Spiel.Gegner.transform.position + Vector3.up * 0.15f;
+                    m_MinSichtWinkel = Mathf.Min(m_MinSichtWinkel, Vector3.Angle(j[8] - auge, ziel - auge));
+                }
+                if (m_Handweg.Count >= 2)
+                {
+                    var a = m_Handweg[0]; var b = m_Handweg[m_Handweg.Count - 1];
+                    var dauer = Mathf.Max(b.zeit - a.zeit, 0.02f);
+                    var weg = b.pos - a.pos;
+                    m_MaxSeitlich = Mathf.Max(m_MaxSeitlich, Mathf.Abs(Vector3.Dot(weg, m_Core.Head.right)) / dauer);
+                    m_MaxRunter = Mathf.Max(m_MaxRunter, -Vector3.Dot(weg, Vector3.up) / dauer);
+                }
+            }
+            if (t - m_MessungAb < 1f) return;
+            if (m_BilderMitHand > 0)
+                Debug.Log($"[Kampf] Messung: Hand {100 * m_BilderMitHand / Mathf.Max(1, m_BilderGesamt)} % der Bilder, " +
+                          $"Zeigehand {m_Zeigehaende}, kleinster Sichtwinkel {m_MinSichtWinkel:F0} Grad, " +
+                          $"max seitlich {m_MaxSeitlich:F2} m/s, max runter {m_MaxRunter:F2} m/s, Verlauf {m_Handweg.Count}");
+            m_MessungAb = t; m_BilderGesamt = 0; m_BilderMitHand = 0; m_Zeigehaende = 0;
+            m_MaxSeitlich = 0f; m_MaxRunter = 0f; m_MinSichtWinkel = 999f;
         }
 
         void Ausloesen(Geste geste)

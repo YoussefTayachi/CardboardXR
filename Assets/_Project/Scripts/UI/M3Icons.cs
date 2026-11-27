@@ -53,6 +53,8 @@ namespace CardboardXR.UI
             ["front_hand"] = 0xe769,
             ["apps"] = 0xe5c3,
             ["bolt"] = 0xea0b,
+            ["local_fire_department"] = 0xef55,
+            ["shield"] = 0xe9e0,
         };
 
         // The icon's character, for a TMP text set in the icon font; empty for an unknown name.

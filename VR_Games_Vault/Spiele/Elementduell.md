@@ -1,0 +1,74 @@
+---
+kurz: Plan für ein 1-gegen-1-Elementkampfspiel, Feuer per Schnipsen, Erde per Stampfen und Faustschlag, Schild und echtes Ausweichen
+stand: 2026-11-27
+status: geplant
+tags: [vrgames/spiel]
+---
+# Elementduell (Plan)
+
+Arbeitstitel. Genre wie Elementbändigen und Ninja-Anime, aber eigene Techniken, Namen und Look (Regel aus [[Start]]). Demo `Duell`, Katalog-Id `duell`, Index 6.
+
+## Entscheidung: Mixed Reality, nicht volle VR
+
+| | Mixed Reality (Zimmer sichtbar) | Volle VR-Arena |
+|---|---|---|
+| Schon vorhanden | Kamerabild, Boden, Hände, Verankern laufen im Monsterkampf | eigene Welt, Himmel, Boden bauen, Hände trotzdem nur in der Kamera |
+| Sicherheit | man sieht Möbel beim Ausweichen und Stampfen | blind im Zimmer herumspringen |
+| Mehrspieler später | der Gegner steht als echter Mensch im Raum, das Feuer fliegt auf ihn | Gegner muss als Avatar gebaut und übertragen werden |
+| Aufwand | klein | deutlich größer |
+
+**Mixed Reality ist leichter und cooler.** Damit es trotzdem nach Arena aussieht: Kampfring am Boden (glühende Linie, Risse), Staub und Glut in der Luft. Eine Umschaltung auf volle Arena geht später, weil `Passthrough` nur ein Schalter im Katalog ist.
+
+## Was es schon gibt (Recherche)
+- [Elements Divided](https://store.steampowered.com/app/2805770/Elements_Divided) (Quest, 2025): Bändigen mit Bewegungen, PvP-Duelle.
+- [Elemental Combat](https://www.pocketgamer.com/elemental-combat/perform-spells-with-your-actual-hands-in-vr-battler-elemental-combat): 1-gegen-1, Feuer vom Himmel, Erdwände hochziehen.
+- [Dojo Legends](https://www.meta.com/experiences/1392733180586218/) und [Drakheir](https://sidequestvr.com/app/16026/drakheir-the-first-hand-tracking-arpg): Handzeichen lösen Techniken aus.
+- [Wizardtag](https://uploadvr.com/wizardtag-quest-3-spellcasting-version-of-lasertag): Mixed-Reality-Duell im selben Raum.
+
+Lehre aus allen: **Fingerzeichen, bei denen Finger sich überdecken, erkennt keine Kamera zuverlässig**, große Armbewegungen schon. Deshalb setzt der Plan auf Bewegung plus Ton plus Erschütterung, nicht auf verschränkte Finger. Alle laufen auf Quest mit mehreren Kameras; bei uns ist es eine Rückkamera mit 68° mal 42° Sicht (siehe `KNOWN_ISSUES.md`).
+
+## Die Techniken und wie sie erkannt werden
+
+Jede Technik nutzt **zwei Signale**, damit sie robust ist, auch wenn die Hand kurz aus dem Bild fällt.
+
+| Technik | Bewegung | Signal 1 | Signal 2 |
+|---|---|---|---|
+| **Funkenschlag** (Feuer) | schnipsen, Hand zeigt zum Gegner | **Mikrofon:** kurzer, scharfer Knall (Schnipsen ist ein Ton von unter 10 ms) | Hand im Bild, Daumen und Mittelfinger waren eben zusammen; ohne Hand fliegt der Funke in Blickrichtung |
+| **Flammenwurf** (Feuer) | nach dem Schnipsen Hand kräftig nach vorn stoßen | Handmitte bewegt sich schnell vom Kopf weg | Hand wird im Bild kleiner (rückt von der Kamera weg) |
+| **Felsstoß** (Erde) | auf den Boden stampfen | **Beschleunigungssensor:** Stoß von unten durch den Körper in die Brille | Kopf geht kurz runter und wieder hoch (ARKit) |
+| **Steinfaust** (Erde) | Faust ballen, nach vorn schlagen | alle Finger eingerollt | Faust rückt schnell nach vorn; vor dir schießt ein Fels aus dem Boden und fliegt zum Gegner |
+| **Steinwand** (Schild) | offene Handfläche nach vorn halten, 0,3 s | alle Finger gestreckt, Handfläche zur Kamera | Hand ruhig; Wand wächst aus dem Boden, hält 2 s, bricht nach 2 Treffern |
+| **Ausweichen** | echt mit dem Körper zur Seite oder ducken | Kopfposition aus ARKit 6DoF | Treffer zählt nur, wenn das Geschoss deinen Kopf und Oberkörper wirklich trifft |
+
+Ausweichen ist damit kein Knopf mehr, sondern echt: Geschosse fliegen sichtbar und langsam genug (etwa 6 bis 8 m/s), dass man sie kommen sieht.
+
+## Gegner im Prototyp
+Ein eigener Kämpfer (Figur über hy3d.tencent.ai wie die Monster, eigenes Design, z. B. Krieger mit Steinrüstung), steht 4 bis 5 m entfernt im Zimmer. KI wirft Feuerbälle und Felsen auf **deinen Kopf**, baut Wände, weicht aus. Später wird er durch den zweiten Spieler ersetzt.
+
+## Spielregeln (Start, wird getestet)
+- Beide 100 Leben, Runde gewinnt, wer zuerst auf 0 bringt, beste von drei.
+- **Kraft** statt Abklingzeiten: Leiste füllt sich von selbst, Funkenschlag 15, Flammenwurf 35, Felsstoß 30, Steinfaust 20, Wand 25. Verhindert Dauerfeuer, erlaubt Kombos.
+- Feuer gegen Wand: Wand hält. Fels gegen Feuer: Fels löscht den Feuerball. Feuer trifft schneller, Erde schlägt härter.
+- Treffer: Bildrand blitzt rot, kurzes Wackeln der Effekte (nie der Ansicht, Designregel), Ton.
+
+## Mehrspieler (Stufe 2, nach dem Prototyp)
+- Gemeinsamer Bezugspunkt: ausgedrucktes Bild am Boden (ARKit Image Tracking), beide iPhones schauen einmal drauf.
+- Netz: Unity Netcode über WLAN, ein iPhone ist Host. Übertragen werden Kopfposition, Hände (21 Punkte, gedrosselt) und Techniken. Die Trefferzone ist der Kopf des anderen.
+- Der Gegner ist der echte Mensch im Kamerabild, darüber nur ein leichter Umriss oder Aura.
+- Verteilen an Freunde: Sideloadly je iPhone am PC, sauberer TestFlight (99 € Entwicklerkonto).
+
+## Bauplan Prototyp
+1. **Gerüst** `Demos/Duell/` per `scaffold.py` (Hands On, Passthrough On, 6DoF On), Umlaute neu in UTF-8.
+2. **Erkennung als reine Logik mit Tests** (`DuellGesten.cs`): Schnipsen aus Tonhüllkurve, Stampfen aus Beschleunigung, Faust, offene Hand, Stoß nach vorn. Jede Erkennung schreibt Messwerte ins Log (`[Duell] Geste …`), damit wir die Schwellen an echten Bewegungen einstellen.
+3. **Sensoren:** Mikrofon über `Microphone`-Klasse von Unity (neu: iOS-Berechtigung `NSMicrophoneUsageDescription` in den Player-Einstellungen, Kern-Änderung, im Logbuch begründen). Beschleunigung über `Accelerometer.current` (Input System, wird im Kern schon genutzt).
+4. **Effekte:** Feuer aus den Monsterkampf-Flipbooks, neu: Funken, Glut, Steinbrocken (Netz mit Rissen), Staubwolke, Bodenriss als Ansage. Töne: Schnipsen-Zischen, Flammenrauschen, Felsbrechen, Einschlag.
+5. **Gegner** generieren, animieren (Weg aus [[Figuren und Assets]]), KI in `DuellSpiel.cs`, Regeln in `DuellRegeln.cs` mit Tests.
+6. **Bauen** über GitHub Actions, aufspielen mit Sideloadly, Youssef testet, Log zurück, Schwellen anpassen.
+
+Aufwand grob: Schritte 1 bis 3 und 6 heute machbar, Gegnerfigur und Feinschliff ein weiterer Abend.
+
+## Risiken
+- **Schnipsen per Mikrofon** kann auch Klatschen oder Klopfen auslösen. Gegenmittel: Hand muss kurz vorher im Bild gewesen sein, und Frequenzprüfung (Schnipsen ist hell, Stampfen dumpf).
+- **Stampfen** schüttelt auch die Brille beim Springen. Gegenmittel: Kopf muss danach wieder auf gleicher Höhe sein.
+- **Faust nach vorn** verlässt schnell den Kamerakegel. Deshalb zählt der Beginn der Bewegung, nicht das Ende.
+- Hände plus Mikrofon plus Kamera machen das iPhone warm, Runden kurz halten (etwa 90 s).

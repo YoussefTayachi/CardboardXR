@@ -9,7 +9,7 @@ Youssefs eigene Mixed-Reality-Spiele fürs iPhone, gespielt in einer selbst gedr
 
 ## Stand 27.11.2026
 - **Monsterkampf läuft auf dem iPhone 14 Pro** (iOS 26.5): Feuer-Echse gegen Wasser-Schildkröte auf dem Zimmerboden, 3D-Figuren mit Animationen, Feuer- und Wassereffekte, eigene Kampfmusik, Steuerung per Handgesten. → [[Monsterkampf]]
-- Gesten reagierten im ersten Test schlecht, zweite Fassung (robuster) ist aufgespielt, **Test steht aus**. → [[Gesten]]
+- Gesten gehen auch in Fassung 2 noch nicht. Kein Ton (fehlender AudioListener), Fix gebaut. Fassung 3 misst die Hand jede Sekunde im Protokoll. → [[Gesten]]
 - Aufspielen geht per Kabel mit Sideloadly. WLAN-Aufspielen ist eingerichtet, findet das iPhone aber noch nicht (Bonjour fehlt). → [[Bauen und Aufspielen]]
 
 ## Wo was liegt
@@ -32,6 +32,7 @@ Youssefs eigene Mixed-Reality-Spiele fürs iPhone, gespielt in einer selbst gedr
 - [[Gesten]]: Steuerung mit der Hand
 - [[Lehren]]: was schiefging und wie es gelöst wurde
 - [[Fahrplan]]: Mehrspieler, eigene Elementkräfte, nächste Spiele
+- [[Recherche Spiele]]: was andere AR/VR-Spiele gut machen, Gesten-Lehren, Ideen
 
 ## Spiele
 - [[Monsterkampf]]
