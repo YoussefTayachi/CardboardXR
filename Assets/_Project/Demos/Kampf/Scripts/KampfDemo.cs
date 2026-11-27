@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CardboardXR.Hands;
 using CardboardXR.UI;
 using TMPro;
@@ -7,8 +8,10 @@ namespace CardboardXR.Demos.Kampf
 {
     // Monsterkampf: Eine Feuer-Echse (du) und eine Wasser-Schildkröte (der Computer) kämpfen auf deinem
     // Boden. Schau auf den Boden und pinche: dort steht die Arena, 2,4 m breit, vorn bei dir die Echse.
-    // Dann pinchst du auf eine Stelle in der Arena, und die Echse läuft dorthin. Angriffe und Ausweichen
-    // kommen über das Panel links. Wasser ist stark gegen Feuer: Weich dem Wasserstrahl aus, wenn der
+    // Dann pinchst du auf eine Stelle in der Arena, und die Echse läuft dorthin. Angriffe kommen über
+    // Gesten der Hand (KampfGesten): auf die Schildkröte zeigen ist Flammenwurf, schnell nach unten
+    // kratzen ist Kratzer, schnell nach rechts oder links wischen ist Ausweichen. Das Panel links hat
+    // dieselben Aktionen als Knöpfe. Während des Kampfs läuft eigene Kampfmusik in Schleife. Wasser ist stark gegen Feuer: Weich dem Wasserstrahl aus, wenn der
     // blaue Streifen am Boden erscheint. Der Kampf pausiert, solange das Einstellungspanel offen ist.
     // Ein verlorener Hand-Tracker bricht nichts ab: das Laufziel bleibt, bis die Echse ankommt.
     // Logs [Kampf].
@@ -20,6 +23,14 @@ namespace CardboardXR.Demos.Kampf
         [SerializeField] GameObject m_Schildkroete;
         [SerializeField] Material m_SchildkroeteMaterial;
         [SerializeField] Material m_FlammeHell, m_Flamme, m_Rauch, m_Glut, m_Gischt, m_Punkt, m_Flaeche;
+        [SerializeField] AudioClip m_Musik;
+
+        const float k_GestenPause = 0.6f;   // s nach einer Geste, bis die nächste zählt
+        readonly List<(float zeit, Vector3 pos)> m_Handweg = new();
+        readonly Vector3[] m_Gelenke = new Vector3[21];
+        float m_ZeigenSeit = -1f;
+        float m_GesteGesperrtBis;
+        AudioSource m_MusikQuelle;
 
         CoreServices m_Core;
         KampfSpiel m_Spiel;
@@ -37,6 +48,12 @@ namespace CardboardXR.Demos.Kampf
             core.Placer.Placed += OnPlatziert;
             if (core.Settings != null) core.Settings.OpenChanged += OnEinstellungen;
             PinchRouter.Handler = this;
+            if (m_Musik != null)
+            {
+                m_MusikQuelle = gameObject.AddComponent<AudioSource>();
+                m_MusikQuelle.clip = m_Musik; m_MusikQuelle.loop = true; m_MusikQuelle.volume = 0.45f;
+                m_MusikQuelle.playOnAwake = false; m_MusikQuelle.spatialBlend = 0f;
+            }
             BaueHinweis();
             Debug.Log("[Kampf] Bereit: auf den Boden schauen und pinchen, um die Arena zu setzen");
         }
@@ -53,6 +70,7 @@ namespace CardboardXR.Demos.Kampf
         void OnEinstellungen(bool offen)
         {
             if (m_Spiel != null) m_Spiel.Pausiert = offen;
+            if (m_MusikQuelle != null && m_Spiel != null) { if (offen) m_MusikQuelle.Pause(); else m_MusikQuelle.UnPause(); }
         }
 
         void OnPlatziert(GameObject platziert)
@@ -67,6 +85,7 @@ namespace CardboardXR.Demos.Kampf
             m_Hinweis = null;
             BauePanel();
             m_Spiel.Neustart();
+            if (m_MusikQuelle != null) m_MusikQuelle.Play();
         }
 
         // Nach dem Setzen: ein Pinch auf den Boden der Arena lässt die Echse dorthin laufen. Vorher
@@ -89,6 +108,51 @@ namespace CardboardXR.Demos.Kampf
             var s = m_Spiel.Spieler;
             var g = m_Spiel.Gegner;
             m_Status.text = $"Echse {s.Leben}   ·   Schildkröte {g.Leben}";
+            Gesten();
+        }
+
+        // Liest die Hand und löst bei einer erkannten Geste den passenden Angriff aus. Geht die Hand
+        // verloren, beginnt die Messung neu, es wird nichts ausgelöst.
+        void Gesten()
+        {
+            var hand = m_Core.HandTracker;
+            if (hand == null || !hand.IsTracking || hand.IsPaused || !m_Spiel.Laeuft || m_Spiel.Pausiert)
+            {
+                m_Handweg.Clear(); m_ZeigenSeit = -1f;
+                return;
+            }
+            System.Array.Copy(hand.Joints, m_Gelenke, m_Gelenke.Length);
+            var t = Time.time;
+            m_Handweg.Add((t, KampfGesten.Handmitte(m_Gelenke)));
+            while (m_Handweg.Count > 0 && t - m_Handweg[0].zeit > 0.5f) m_Handweg.RemoveAt(0);
+            if (t < m_GesteGesperrtBis) return;
+
+            // Zeigen auf die Schildkröte, kurz gehalten
+            var ziel = m_Spiel.Gegner.transform.position + Vector3.up * 0.15f;
+            if (KampfGesten.IstZeigehand(m_Gelenke) && KampfGesten.ZeigtAuf(m_Gelenke, ziel))
+            {
+                if (m_ZeigenSeit < 0f) m_ZeigenSeit = t;
+                if (t - m_ZeigenSeit >= KampfGesten.k_ZeigenHalten) { Ausloesen(Geste.Zeigen); return; }
+            }
+            else m_ZeigenSeit = -1f;
+
+            var geste = KampfGesten.Schwung(m_Handweg, m_Core.Head.right, Vector3.up);
+            if (geste != Geste.Keine) Ausloesen(geste);
+        }
+
+        void Ausloesen(Geste geste)
+        {
+            m_GesteGesperrtBis = Time.time + k_GestenPause;
+            m_Handweg.Clear(); m_ZeigenSeit = -1f;
+            var rechts = m_Core.Head.right;
+            switch (geste)
+            {
+                case Geste.Zeigen: m_Spiel.Angreifen(KampfRegeln.Flammenwurf); break;
+                case Geste.Kratzen: m_Spiel.Angreifen(KampfRegeln.Kratzer); break;
+                case Geste.WischenRechts: m_Spiel.SpielerWeicht(rechts); break;
+                case Geste.WischenLinks: m_Spiel.SpielerWeicht(-rechts); break;
+            }
+            Debug.Log($"[Kampf] Geste {geste}");
         }
 
         void BaueHinweis()
@@ -104,7 +168,7 @@ namespace CardboardXR.Demos.Kampf
         void BauePanel()
         {
             const float abstand = 1.3f;
-            m_Panel = WorldUi.Panel("Kampf Panel", transform, new Vector2(420f, 330f), abstand);
+            m_Panel = WorldUi.Panel("Kampf Panel", transform, new Vector2(420f, 350f), abstand);
             m_Status = M3.Text("Status", m_Panel, "", M3Theme.Type.TitleMedium, new Vector2(0f, 130f), new Vector2(390f, 40f));
             m_Meldung = M3.Text("Meldung", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, 88f), new Vector2(390f, 44f));
             M3.Button("Flammenwurf", m_Panel, "Flammenwurf", M3Button.Variant.Filled, new Vector2(-100f, 32f),
@@ -117,8 +181,8 @@ namespace CardboardXR.Demos.Kampf
                 () => m_Spiel?.Neustart(), "replay", 180f);
             M3.Button("Versetzen", m_Panel, "Arena versetzen", M3Button.Variant.Outlined, new Vector2(100f, -100f),
                 Versetzen, "my_location", 180f);
-            M3.Text("Tipp", m_Panel, "Pinche auf den Boden der Arena, um zu laufen.", M3Theme.Type.BodyMedium,
-                new Vector2(0f, -145f), new Vector2(390f, 30f));
+            M3.Text("Tipp", m_Panel, "Zeigen: Flamme · Kratzen: Kratzer · Wischen: Ausweichen\nPinch auf die Arena: laufen",
+                M3Theme.Type.BodyMedium, new Vector2(0f, -150f), new Vector2(400f, 44f));
             WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -18f, -38f);
         }
 
@@ -130,6 +194,7 @@ namespace CardboardXR.Demos.Kampf
             m_Core.Placer.ObjectPrefab = m_ArenaAnker;
             if (m_Panel != null) Destroy(m_Panel.gameObject);
             m_Panel = null; m_Status = null; m_Meldung = null;
+            if (m_MusikQuelle != null) m_MusikQuelle.Stop();
             BaueHinweis();
             Debug.Log("[Kampf] Arena wird versetzt");
         }

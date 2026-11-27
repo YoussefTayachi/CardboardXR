@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &66263366
+--- !u!1 &709390164
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,66 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 66263367}
-  - component: {fileID: 66263369}
-  - component: {fileID: 66263368}
+  - component: {fileID: 709390166}
+  - component: {fileID: 709390165}
+  m_Layer: 0
+  m_Name: Kampf Demo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &709390165
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 709390164}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bccd31f683334f14d8a004caaacee40d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CardboardXR.Demos.Kampf::CardboardXR.Demos.Kampf.KampfDemo
+  m_ArenaAnker: {fileID: 3098293192995441955, guid: 4f94b13a8db8f204bbc3a6bf1b180754, type: 3}
+  m_Echse: {fileID: 919132149155446097, guid: 72161f6e788b4e945bf856bb91651f44, type: 3}
+  m_EchseMaterial: {fileID: 2100000, guid: 59be12a4538a4314e8f7f891b6638dcd, type: 2}
+  m_Schildkroete: {fileID: 919132149155446097, guid: 7561c3ffe0dddb34c8a384ac2cba5788, type: 3}
+  m_SchildkroeteMaterial: {fileID: 2100000, guid: f301969d477024249a5b67fd47e11814, type: 2}
+  m_FlammeHell: {fileID: 2100000, guid: 6b2d2021aba70dc4b9414add03cb0b5f, type: 2}
+  m_Flamme: {fileID: 2100000, guid: c7a2c551ddd336b418805e1266455800, type: 2}
+  m_Rauch: {fileID: 2100000, guid: b8418f5205281984ca572166dcf9677c, type: 2}
+  m_Glut: {fileID: 2100000, guid: 9638ef1d13d77274e87b08a53d0030c0, type: 2}
+  m_Gischt: {fileID: 2100000, guid: 6d47a52411ddfb8429b321797b0b2f49, type: 2}
+  m_Punkt: {fileID: 2100000, guid: 146f1d4c2264f8d4cbc01f6c80e39121, type: 2}
+  m_Flaeche: {fileID: 2100000, guid: 9bd6cc1eec67ac04b8f1fd70711273e1, type: 2}
+  m_Musik: {fileID: 8300000, guid: 5ec3efe15d5d7274b9f66bbf30dee0c1, type: 3}
+--- !u!4 &709390166
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 709390164}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1679761884
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1679761885}
+  - component: {fileID: 1679761887}
+  - component: {fileID: 1679761886}
   m_Layer: 0
   m_Name: Floor
   m_TagString: Untagged
@@ -137,28 +194,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &66263367
+--- !u!4 &1679761885
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 66263366}
+  m_GameObject: {fileID: 1679761884}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 0, y: -1.6, z: 0}
   m_LocalScale: {x: 30, y: 30, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 760244004}
+  m_Father: {fileID: 1993178825}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &66263368
+--- !u!23 &1679761886
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 66263366}
+  m_GameObject: {fileID: 1679761884}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -201,15 +258,15 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &66263369
+--- !u!33 &1679761887
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 66263366}
+  m_GameObject: {fileID: 1679761884}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &760244002
+--- !u!1 &1993178823
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -217,8 +274,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 760244004}
-  - component: {fileID: 760244003}
+  - component: {fileID: 1993178825}
+  - component: {fileID: 1993178824}
   m_Layer: 0
   m_Name: Environment
   m_TagString: Untagged
@@ -226,93 +283,37 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &760244003
+--- !u!114 &1993178824
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 760244002}
+  m_GameObject: {fileID: 1993178823}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2ad46c45c14274592b412804c266efeb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CardboardXR.Stereo::CardboardXR.Stereo.VirtualEnvironment
---- !u!4 &760244004
+--- !u!4 &1993178825
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 760244002}
+  m_GameObject: {fileID: 1993178823}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 66263367}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2135657447
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2135657449}
-  - component: {fileID: 2135657448}
-  m_Layer: 0
-  m_Name: Kampf Demo
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &2135657448
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2135657447}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bccd31f683334f14d8a004caaacee40d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: CardboardXR.Demos.Kampf::CardboardXR.Demos.Kampf.KampfDemo
-  m_ArenaAnker: {fileID: 3098293192995441955, guid: 4f94b13a8db8f204bbc3a6bf1b180754, type: 3}
-  m_Echse: {fileID: 919132149155446097, guid: 72161f6e788b4e945bf856bb91651f44, type: 3}
-  m_EchseMaterial: {fileID: 2100000, guid: 59be12a4538a4314e8f7f891b6638dcd, type: 2}
-  m_Schildkroete: {fileID: 919132149155446097, guid: 7561c3ffe0dddb34c8a384ac2cba5788, type: 3}
-  m_SchildkroeteMaterial: {fileID: 2100000, guid: f301969d477024249a5b67fd47e11814, type: 2}
-  m_FlammeHell: {fileID: 2100000, guid: 6b2d2021aba70dc4b9414add03cb0b5f, type: 2}
-  m_Flamme: {fileID: 2100000, guid: c7a2c551ddd336b418805e1266455800, type: 2}
-  m_Rauch: {fileID: 2100000, guid: b8418f5205281984ca572166dcf9677c, type: 2}
-  m_Glut: {fileID: 2100000, guid: 9638ef1d13d77274e87b08a53d0030c0, type: 2}
-  m_Gischt: {fileID: 2100000, guid: 6d47a52411ddfb8429b321797b0b2f49, type: 2}
-  m_Punkt: {fileID: 2100000, guid: 146f1d4c2264f8d4cbc01f6c80e39121, type: 2}
-  m_Flaeche: {fileID: 2100000, guid: 9bd6cc1eec67ac04b8f1fd70711273e1, type: 2}
---- !u!4 &2135657449
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2135657447}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
+  - {fileID: 1679761885}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 2135657449}
-  - {fileID: 760244004}
+  - {fileID: 709390166}
+  - {fileID: 1993178825}

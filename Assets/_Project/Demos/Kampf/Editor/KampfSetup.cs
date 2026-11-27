@@ -21,11 +21,11 @@ namespace ProjectBootstrap
         {
             Id = "kampf",
             Title = "Monsterkampf",
-            Description = "Eine Feuer-Echse und eine Wasser-Schildkröte kämpfen auf deinem Boden. Pinche auf die Arena, um zu laufen, greif über das Panel an.",
+            Description = "Eine Feuer-Echse und eine Wasser-Schildkröte kämpfen auf deinem Boden. Zeig auf den Gegner für Flammenwurf, kratz nach unten, wisch zum Ausweichen.",
             Tagline = "Monster kämpfen in deinem Zimmer",
             Icon = "bolt",
             Tint = new Color(0.95f, 0.45f, 0.15f),
-            Requirements = new DemoRequirements { SixDof = Need.On, Passthrough = Need.On, Hands = Need.Any },
+            Requirements = new DemoRequirements { SixDof = Need.On, Passthrough = Need.On, Hands = Need.On },
         };
 
         public override void BuildScene(string folder)
@@ -65,6 +65,7 @@ namespace ProjectBootstrap
             so.FindProperty("m_Gischt").objectReferenceValue = gischt;
             so.FindProperty("m_Punkt").objectReferenceValue = punkt;
             so.FindProperty("m_Flaeche").objectReferenceValue = flaeche;
+            so.FindProperty("m_Musik").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>($"{folder}/Musik/Kampfmusik.wav");
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // In VR (ohne Kamerabild) ein dunkler Boden mit Raster, damit man Raum und Maßstab sieht.
@@ -138,6 +139,18 @@ namespace ProjectBootstrap
     class KampfImport : AssetPostprocessor
     {
         const string Ordner = "/Demos/Kampf/";
+
+        // Musik als Vorbis, gestreamt statt ganz im Speicher
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.Contains(Ordner)) return;
+            var ai = (AudioImporter)assetImporter;
+            var st = ai.defaultSampleSettings;
+            st.loadType = AudioClipLoadType.Streaming;
+            st.compressionFormat = AudioCompressionFormat.Vorbis;
+            st.quality = 0.6f;
+            ai.defaultSampleSettings = st;
+        }
 
         void OnPreprocessModel()
         {

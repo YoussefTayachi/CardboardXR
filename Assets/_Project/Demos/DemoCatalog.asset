@@ -87,7 +87,7 @@ MonoBehaviour:
       KeepPlacedObjects: 0
   - Id: kampf
     Title: Monsterkampf
-    Description: "Eine Feuer-Echse und eine Wasser-Schildkr\xF6te k\xE4mpfen auf deinem Boden. Pinche auf die Arena, um zu laufen, greif \xFCber das Panel an."
+    Description: "Eine Feuer-Echse und eine Wasser-Schildkr\xF6te k\xE4mpfen auf deinem Boden. Zeig auf den Gegner f\xFCr Flammenwurf, kratz nach unten, wisch zum Ausweichen."
     Tagline: "Monster k\xE4mpfen in deinem Zimmer"
     Icon: bolt
     Tint: {r: 0.95, g: 0.45, b: 0.15, a: 1}
@@ -95,6 +95,6 @@ MonoBehaviour:
     Requirements:
       SixDof: 2
       Passthrough: 2
-      Hands: 0
+      Hands: 2
       ScanSurfaces: 0
       KeepPlacedObjects: 0

@@ -147,6 +147,14 @@ namespace CardboardXR.Demos.Kampf
 
         public void Angreifen(Angriff a) => Versuche(Spieler, a);
 
+        // Ausweichen in eine Richtung aus Sicht des Betrachters (Weltrichtung, etwa Kopf rechts).
+        public void SpielerWeicht(Vector3 weltRichtung)
+        {
+            var lokal = transform.InverseTransformDirection(weltRichtung); lokal.y = 0f;
+            if (lokal.sqrMagnitude < 1e-6f) { SpielerWeicht(); return; }
+            Spieler.Ausweichen(lokal);
+        }
+
         public void SpielerWeicht()
         {
             var seite = Spieler.transform.localRotation * (Random.value < 0.5f ? Vector3.right : Vector3.left);
