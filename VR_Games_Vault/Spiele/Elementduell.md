@@ -6,6 +6,26 @@ tags: [vrgames/spiel]
 ---
 # Elementduell
 
+## Stand 27.11.2026, spät (Fassung 3, Commit 271d4be)
+Auswertung des ersten echten Tests (`session.log` vom iPhone, 21:28):
+| Messung | Wert | Folge |
+|---|---|---|
+| Abstand zum Gegner | 2,0 m | jetzt mindestens 5 m |
+| echte Schnipser | Helligkeit 0,67 bis 1,07, Spitze 0,14 bis 0,65 | Schwelle Helligkeit 0,6, Spitze 0,12 |
+| eigene Spielklänge im Mikrofon | Helligkeit 0,30 bis 0,47, Spitze bis 0,91 | lösten Funken in Serie aus, jetzt ausgefiltert |
+| Stampfen | 0,20 bis 0,37 g | Schwelle 0,18 g (vorher 0,32, griff fast nie) |
+| Steinwand | 3x in 0,9 s bei offener Hand | nur noch, wenn keine eigene steht |
+| Bildrate | 120 fps, GPU rund 4 ms von 8,3 | Luft für mehr Effekte |
+
+Neu in Fassung 3 (Spielgefühl nach Recherche zu „Game Juice“):
+- Trefferstopp 50 ms (Volltreffer 90 ms), Zeitlupe beim K.O., Vibration bei eigenem Treffer. Nie Kamerawackeln (VR).
+- Schwebende Schadenszahlen, VOLLTREFFER, Kombo bis +50 % Schaden in Folge (3 s Fenster).
+- Hologramm-Ansagen über dem Ring: RUNDE n, KAMPF!, K.O., SIEG, NIEDERLAGE.
+- Hologramm-Leisten (Leben, Kraft, Kombo) tief vor der Brust, folgen dem Blick träge.
+- Ring mit umlaufender Lichtwelle.
+- Fels mit Foto-Textur und Normalenkarte (Poly Haven `cliff_side`, CC0). Funken, Lichthof, Mündungsblitz und Brandflecken aus dem Kenney Particle Pack (CC0). Quellen in `Modelle/Quellen.txt`.
+- Einschlagklänge in drei Schichten (Knack, Körper, Nachhall), Tonhöhe streut.
+
 ## Stand 27.11.2026, abends (Fassung 2, Commit ed25460)
 - Fassung 1 lief auf dem iPhone. Youssef: sieht cool aus, aber eng, Gegner zu nah, Steinwand verdeckt alles, Gegner soll ein Mensch sein, Feuer mehr leuchten und Anime-Stil.
 - **Gegner ist jetzt ein menschlicher Bändiger**: Figur aus Quaternius „Universal Base Characters“ (Superhero Male, CC0), Haare „SimpleParted“, Kampfanzug in Blender aus dem Körpernetz geschnitten (rotes Oberteil, dunkle Hose, goldener Gürtel). 14 Bewegungen aus der „Universal Animation Library“ (CC0): Bereit, Zauber, Schlag, Stampfen, Wand, Treffer, TrefferKopf, Rolle, Tod, Jubel, Gehen, Laufen, Ruhe, Stoss. Bau-Skript: `C:/q/skripte/bauen.py` (Blender im Hintergrund).

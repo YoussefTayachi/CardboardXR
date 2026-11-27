@@ -37,6 +37,10 @@ tags: [vrgames/thema]
 - Tripo-Guthaben war leer, Hugging-Face-Kontingent reicht für ein Modell pro Tag, hy3d.tencent.ai für fünf.
 
 ## Spiel
+- **Mikrofon hört das eigene Spiel:** Einschläge und Fauchen aus dem Lautsprecher lösten „Schnipser“ in Serie aus. Unterscheidbar an der Helligkeit (Schnipser über 0,6, Spielklänge unter 0,5). Schwellen immer aus dem `session.log` ableiten, nicht schätzen.
+- **Stampfen kommt am Kopf schwach an:** 0,2 bis 0,37 g. Die erste Schwelle 0,32 g griff fast nie.
+- **Gesten mit Halten (offene Hand) feuern wiederholt,** solange die Hand bleibt: Sperre, bis die Wirkung vorbei ist.
+- Kenney-Downloads laufen über JavaScript, per curl nicht erreichbar; Kenney Particle Pack liegt auf OpenGameArt als direkte ZIP. Poly Haven verlangt einen User-Agent.
 - **Kein Ton in der ganzen App:** Core-Szene und Kamerabau haben keinen `AudioListener`. Jede Demo mit Ton hängt sich einen an `core.Head` (wenn keiner da ist) und entfernt ihn beim Verlassen. Dazu verstummt Unity auf iOS mit dem Lautlos-Schalter (Kategorie Ambient): Plugin `Plugins/iOS/KampfAudio.mm` setzt die Audiositzung auf Wiedergabe. Plugin-`.meta` von Hand auf iOS stellen, die automatische war leer.
 - Partikel an Knochen hängen dreht sie mit der Knochenachse: Flammenwurf flog nach oben. Nur der Position folgen.
 - Additives Feuer auf hellem Grund wirkt blass, Alpha mit sattem Orange plus additivem Kern sieht nach Feuer aus.

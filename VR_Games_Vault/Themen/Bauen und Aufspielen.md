@@ -32,6 +32,13 @@ Grenzen des kostenlosen Apple-Kontos: App läuft **7 Tage**, dann neu aufspielen
 ## 3. Sitzungsprotokoll vom Handy
 Die App schreibt `session.log` (und `session-previous.log` vom Lauf davor) in ihre Dokumente. Dateifreigabe ist an: **Dateien-App → Auf meinem iPhone → CardboardXR**. Youssef kann die Datei teilen. Darin stehen `[Kampf]`-Zeilen (Gesten, Treffer, Runden), `[Hands]`, `[Frames]` usw.
 
+## 4. Sitzungsprotokoll per Kabel holen (ohne Youssef)
+`pymobiledevice3` liegt in `C:/pmd` (eigene venv, kurzer Pfad wegen Windows-Pfadlänge). iPhone angesteckt und entsperrt:
+```bash
+MSYS_NO_PATHCONV=1 /c/pmd/Scripts/python -m pymobiledevice3 apps pull --documents com.brenpoly.cardboardxr.W88R4HF9W9 /Documents/session.log C:/q/log
+```
+Ohne `MSYS_NO_PATHCONV=1` macht Git Bash aus `/Documents` einen Windows-Pfad. Den ganzen Ordner (`/`) darf man nicht lesen, einzelne Dateien schon.
+
 ## Andere Wege (geprüft, nicht genommen)
 - IPA per Link oder Netlify herunterladen: geht nicht, iOS installiert nur signierte Apps.
 - TestFlight: sauberster Weg für Freunde (Link genügt), braucht Apple-Entwicklerkonto 99 € im Jahr. Für den Mehrspieler-Teil wieder ansehen.
