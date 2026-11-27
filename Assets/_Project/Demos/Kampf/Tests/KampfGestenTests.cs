@@ -62,6 +62,24 @@ namespace CardboardXR.Demos.Kampf.Tests
         }
 
         [Test]
+        public void FingerspitzeUeberDemZielAusSichtDerAugen()
+        {
+            var auge = new Vector3(0f, 1.6f, 0f);
+            var spitze = new Vector3(0.02f, 1.3f, 0.4f);
+            var ziel = auge + (spitze - auge).normalized * 2f + new Vector3(0.05f, 0f, 0f);
+            Assert.IsTrue(KampfGesten.LiegtUeber(auge, spitze, ziel));
+            Assert.IsFalse(KampfGesten.LiegtUeber(auge, spitze, new Vector3(1.5f, 0f, 2f)));
+        }
+
+        [Test]
+        public void SchwungUeberEinenTrackingAussetzer()
+        {
+            // Hand bei 0, Aussetzer, taucht 0,3 s später 25 cm weiter rechts wieder auf
+            var l = new List<(float, Vector3)> { (0f, Vector3.zero), (0.03f, new Vector3(0.01f, 0f, 0f)), (0.33f, new Vector3(0.25f, 0f, 0f)) };
+            Assert.AreEqual(Geste.WischenRechts, KampfGesten.Schwung(l, Vector3.right, Vector3.up));
+        }
+
+        [Test]
         public void LangsameBewegungIstKeineGeste()
         {
             var r = Vector3.right; var h = Vector3.up;
