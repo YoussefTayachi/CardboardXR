@@ -15,6 +15,9 @@ tags: [vrgames/thema]
 - IPA per Webseite herunterladen geht bei iOS grundsätzlich nicht (Signatur), egal ob Netlify oder Chat.
 
 ## Bauen
+- **Core hat keinen AudioListener:** ohne einen am Kopf bleibt jede Demo stumm. Duell und Kampf hängen beim Start einen an `core.Head`, falls keiner da ist.
+- **Zwei Sitzungen im selben Ordner:** `git add -A` nimmt die halbfertigen Dateien der anderen mit. Nur eigene Pfade adden. Für Unity-Batchläufe sperrt Unity das Projekt selbst, gleichzeitige Läufe in `C:/cxrp` scheitern also sichtbar statt still.
+- **Mikrofon auf iOS:** `microphoneUsageDescription` setzen, dazu `Prepare IOS For Recording` und `Force IOS Speakers When Recording` auf 1, sonst kommt der Ton aus der Hörmuschel.
 - **Scaffold-Skript schreibt Umlaute in Windows-Codepage** (`scaffold.py` unter Windows): Dateien danach neu in UTF-8 schreiben.
 - **Katalog-Eintrag wird nie überschrieben:** `Requirements` (etwa Hands) im `DemoCatalog.asset` von Hand nachziehen.
 - **Szene wird nie überschrieben:** neue serialisierte Felder brauchen eine neu erzeugte Szene, siehe [[Lokal prüfen]].

@@ -9,6 +9,7 @@ Youssefs eigene Mixed-Reality-Spiele fürs iPhone, gespielt in einer selbst gedr
 
 ## Stand 27.11.2026
 - **Monsterkampf läuft auf dem iPhone 14 Pro** (iOS 26.5): Feuer-Echse gegen Wasser-Schildkröte auf dem Zimmerboden, 3D-Figuren mit Animationen, Feuer- und Wassereffekte, eigene Kampfmusik, Steuerung per Handgesten. → [[Monsterkampf]]
+- **Elementduell gebaut** (27.11. abends): eins gegen eins gegen den Felsgeist, Feuer per Schnipsen (Mikrofon), Felswelle per Stampfen, Steinfaust, Steinwand, Ausweichen mit dem Körper. Auf dem iPhone noch ungetestet. → [[Elementduell]]
 - Gesten gehen auch in Fassung 2 noch nicht. Kein Ton (fehlender AudioListener), Fix gebaut. Fassung 3 misst die Hand jede Sekunde im Protokoll. → [[Gesten]]
 - Aufspielen geht per Kabel mit Sideloadly. WLAN-Aufspielen ist eingerichtet, findet das iPhone aber noch nicht (Bonjour fehlt). → [[Bauen und Aufspielen]]
 
@@ -36,6 +37,7 @@ Youssefs eigene Mixed-Reality-Spiele fürs iPhone, gespielt in einer selbst gedr
 
 ## Spiele
 - [[Monsterkampf]]
+- [[Elementduell]]
 
 ## Regeln
 - Deutsch in Kommentaren, Commits, UI, Doku. Bezeichner englisch oder deutsch wie im Spiel. Keine Gedankenstriche.

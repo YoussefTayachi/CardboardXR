@@ -1,10 +1,38 @@
 ---
 kurz: Plan für ein 1-gegen-1-Elementkampfspiel, Feuer per Schnipsen, Erde per Stampfen und Faustschlag, Schild und echtes Ausweichen
 stand: 2026-11-27
-status: geplant
+status: gebaut
 tags: [vrgames/spiel]
 ---
-# Elementduell (Plan)
+# Elementduell
+
+## Stand 27.11.2026
+- Gebaut als Demo `Duell` (Commit a741c1e), Katalog-Index 6, Startoption `demo 6`. Kompiliert lokal, 10 EditMode-Tests grün. **Auf dem iPhone noch nicht getestet.**
+- Gegner ist kein generiertes Modell, sondern der **Felsgeist**: schwebende Felsbrocken (Netz aus Code, kantig, Steintextur aus Rauschen) um einen glühenden Kern, mit Augen und zwei Fäusten. Zerfällt mit Physik, wenn er verliert.
+- Klänge aus Code (`DuellKlang`), keine Musik (das Mikrofon soll nicht auf Musik hören).
+- Panel links: Leben, Stand, Kraft, Mikro-Spitze und Stoß in g live, damit man die Schwellen beim Testen sieht. Knöpfe für alle Techniken als Ersatz.
+- Log-Zeilen zum Einstellen: `[Duell] Ton Spitze … Hell …` (jeder laute Ton), `[Duell] Stoß … g` (jeder Ruck), `[Duell] Geste …`, `[Duell] Treffer …`.
+
+## Dateien
+| Datei | Inhalt |
+|---|---|
+| `Scripts/DuellDemo.cs` | Rahmen: Gegner setzen, Mikrofon, Beschleunigung, Hand, Gesten auslösen, Panel, roter Rand bei Treffer |
+| `Scripts/DuellSpiel.cs` | Ring, Geschosse, Bodenwellen, Wände, Gegner-KI, Treffer, Runden; `Stachel` |
+| `Scripts/Felsgeist.cs` | Gegnerfigur und ihre Bewegung |
+| `Scripts/DuellFx.cs`, `DuellKlang.cs` | Felsnetz, Partikel, Klänge |
+| `Scripts/DuellRegeln.cs`, `DuellGesten.cs` | reine Logik, getestet in `Tests/DuellTests.cs` |
+| `Editor/DuellSetup.cs` | Katalog, Materialien, Steintextur, Szene |
+
+## Schwellen (zum Nachjustieren nach dem ersten Test)
+| Was | Wert | Datei |
+|---|---|---|
+| Knall | Spitze ab 0,16, 5x Grundpegel, Helligkeit ab 0,3 | `DuellGesten.k_Knall…` |
+| Stampfen | 0,32 g entlang der Schwerkraft, Kopf unter 0,7 m/s | `k_StampfG` |
+| Stoß nach vorn | 11 cm in 0,35 s, ab 0,75 m/s | `k_Stoss…` |
+| Faust / offen | Streckung unter 1,4 / über 1,6 | `k_Eingerollt`, `k_Gestreckt` |
+| Wand | offene Hand 0,35 s ruhig (6 cm) | `k_Still…` |
+
+# Plan (vom 27.11.)
 
 Arbeitstitel. Genre wie Elementbändigen und Ninja-Anime, aber eigene Techniken, Namen und Look (Regel aus [[Start]]). Demo `Duell`, Katalog-Id `duell`, Index 6.
 

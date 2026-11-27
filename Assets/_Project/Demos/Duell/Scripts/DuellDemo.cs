@@ -55,6 +55,10 @@ namespace CardboardXR.Demos.Duell
         Vector3 m_AccGlatt, m_KopfVorher;
         float m_KopfTempo, m_StossSpitze, m_StampfZuletzt = -10f;
 
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void DuellAudioAufnahme();
+#endif
+
         // Treffer-Rand
         Renderer m_Rand;
         float m_RandBis;
@@ -117,6 +121,9 @@ namespace CardboardXR.Demos.Duell
                 Debug.Log("[Duell] Mikrofon nicht erlaubt oder nicht da");
                 yield break;
             }
+#if UNITY_IOS && !UNITY_EDITOR
+            DuellAudioAufnahme();
+#endif
             Microphone.GetDeviceCaps(null, out var min, out var max);
             m_MikroRate = max == 0 ? 48000 : Mathf.Clamp(48000, Mathf.Max(min, 8000), max);
             m_MikroBlock = m_MikroRate / 100;   // 10 ms, teilt die Sekunde ohne Rest
