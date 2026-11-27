@@ -250,6 +250,15 @@ namespace CardboardXR.Demos.Duell
             Object.Destroy(go, 2.5f);
         }
 
+        // Staub an einer Stelle, räumt sich selbst weg.
+        public static void Staub(Vector3 pos, float groesse, Color farbe, int anzahl)
+        {
+            var go = new GameObject("Staub");
+            go.transform.position = pos;
+            Staubwolke(go.transform, groesse, farbe, anzahl);
+            Object.Destroy(go, 2f);
+        }
+
         public static void Staubwolke(Transform parent, float groesse, Color farbe, int anzahl)
         {
             var ps = Neu(parent, "Staub", false, Rauch);
