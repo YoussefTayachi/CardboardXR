@@ -15,6 +15,7 @@ tags: [vrgames/thema]
 - IPA per Webseite herunterladen geht bei iOS grundsätzlich nicht (Signatur), egal ob Netlify oder Chat.
 
 ## Bauen
+- **Mehrere Sitzungen im selben Ordner:** nie `git add -A`, nur die eigenen Pfade stagen (27.11. hat die Monsterkampf-Sitzung so die halbfertige Duell-Demo mitgepusht). `C:/cxrp` ist auch geteilt: vor einem Unity-Lauf absprechen, sonst meldet Unity „Projekt gesperrt“.
 - **Core hat keinen AudioListener:** ohne einen am Kopf bleibt jede Demo stumm. Duell und Kampf hängen beim Start einen an `core.Head`, falls keiner da ist.
 - **Zwei Sitzungen im selben Ordner:** `git add -A` nimmt die halbfertigen Dateien der anderen mit. Nur eigene Pfade adden. Für Unity-Batchläufe sperrt Unity das Projekt selbst, gleichzeitige Läufe in `C:/cxrp` scheitern also sichtbar statt still.
 - **Mikrofon auf iOS:** `microphoneUsageDescription` setzen, dazu `Prepare IOS For Recording` und `Force IOS Speakers When Recording` auf 1, sonst kommt der Ton aus der Hörmuschel.
