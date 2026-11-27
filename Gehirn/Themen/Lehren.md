@@ -1,0 +1,40 @@
+---
+kurz: Was schiefging, warum, und wie es gelöst wurde. Vor jeder Arbeit überfliegen.
+stand: 2026-11-27
+tags: [vrgames/thema]
+---
+# Lehren
+
+## Aufs iPhone bringen
+- **Sideloadly-Fehler 0xe8008001 „Failed to verify code signature of … UnityRuntime.framework“:** Unity 6 legt ein 33-KB-Platzhalter-Framework `UnityRuntime.framework` in die App, das niemand lädt (Install-Name ist ein Temp-Pfad, kein Binary verweist darauf). Daran scheitert das Neu-Signieren. Lösung: aus der IPA entfernen, steht jetzt im Workflow. Universal-Binary verschlanken half nicht.
+- **Sideloadly „Retry“ nimmt die alte, schon entpackte IPA.** Nach einer geänderten Datei: Abbrechen, Datei neu wählen, Start.
+- **winget installiert iTunes ohne „Apple Mobile Device Support“.** Ohne den Dienst sieht Sideloadly kein iPhone. Aus dem iTunes-Setup entpacken (`tar -xf iTunes64Setup.exe AppleMobileDeviceSupport64.msi`) und installieren.
+- **winget-Prüfwert für Sideloadly falsch** (neue Version beim Hersteller), Installer unsigniert. Youssef hat ihn selbst von sideloadly.io geladen, dann still mit `/S` installiert.
+- **Kein USB-C am PC:** Windows meldet einen „NVIDIA USB Type-C Port Policy Controller“, die GTX 1660 Super hat aber keine Buchse dafür. Erst Foto prüfen, bevor man jemanden hinter den PC schickt. Gelöst mit dem Winkeladapter aus ROYOs Lager.
+- **Erst im Bestand suchen** (ROYO-Lagerliste, Fehlbestellungen), nicht Kaufen vorschlagen. Youssef fand den Adapter-Vorschlag gut, Kaufvorschläge „Blödsinn“.
+- IPA per Webseite herunterladen geht bei iOS grundsätzlich nicht (Signatur), egal ob Netlify oder Chat.
+
+## Bauen
+- **Scaffold-Skript schreibt Umlaute in Windows-Codepage** (`scaffold.py` unter Windows): Dateien danach neu in UTF-8 schreiben.
+- **Katalog-Eintrag wird nie überschrieben:** `Requirements` (etwa Hands) im `DemoCatalog.asset` von Hand nachziehen.
+- **Szene wird nie überschrieben:** neue serialisierte Felder brauchen eine neu erzeugte Szene, siehe [[Lokal prüfen]].
+- **Lokale Unity-Version 6000.6.11f1 vs. Projekt 6000.6.8f1:** nur in der Kopie `C:/cxrp` öffnen, iOS-Datei dort entfernen, kurzer Pfad wegen Windows-Pfadlänge.
+- **Der Unity-Editor hält ein offenes Projekt gesperrt:** Batch-Bau braucht eine Kopie oder geschlossenen Editor.
+- Bash-Heredocs mit langen C#-Texten scheiterten im Werkzeug („unexpected EOF“): lieber Python-Skript in eine Datei schreiben und ausführen.
+
+## Figuren
+- Generierte Netze sind nicht geschlossen, automatische Gewichte scheitern still (alle Punkte ohne Gewicht). Hilfsform mit Voxel-Remesh, siehe [[Figuren und Assets]].
+- Erster Blender-Skriptversuch mit Grundformen sah nach Gummispielzeug aus: generieren statt modellieren.
+- Bekannte Figuren (Glurak, Glumanda, Shiggy) als Vorlage abgelehnt. Erste Grundform-Figuren ähnelten ihnen zu sehr, die neuen Designs sind bewusst eigen.
+- Tripo-Guthaben war leer, Hugging-Face-Kontingent reicht für ein Modell pro Tag, hy3d.tencent.ai für fünf.
+
+## Spiel
+- Partikel an Knochen hängen dreht sie mit der Knochenachse: Flammenwurf flog nach oben. Nur der Position folgen.
+- Additives Feuer auf hellem Grund wirkt blass, Alpha mit sattem Orange plus additivem Kern sieht nach Feuer aus.
+- Bildfiguren (Billboards) reichen für einen Prototyp, in Mixed Reality (herumgehen) sind sie zu flach.
+- Gesten: Verlauf nicht bei jedem Tracking-Aussetzer löschen, schnelle Bewegungen verlieren die Hand. Zeigen über die Sichtlinie (Auge, Fingerspitze, Ziel) messen, nicht über die geschätzte 3D-Fingerrichtung.
+
+## Windows-Prototyp (VR_Brille/Monsterkampf, Built-in-Pipeline)
+- Materialien müssen als Assets in `Resources` liegen, sonst wirft Unity die Shader aus dem Bau (alles magenta).
+- Nebel-Varianten werden gestrippt, wenn die Szene keinen Nebel hat: Nebel in der Szene einschalten.
+- Erster Prüflauf nach einem frischen Bau hing einmal nach dem Laden, zweiter lief durch (vermutlich Shader-Cache).

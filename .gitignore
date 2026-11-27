@@ -71,3 +71,10 @@ crashlytics-build.properties
 /[Aa]ssets/StreamingAssets/*.mp4.meta
 !/[Aa]ssets/StreamingAssets/Sample_*.mp4
 !/[Aa]ssets/StreamingAssets/Sample_*.mp4.meta
+
+# Große Blender-Dateien bleiben lokal (Werkzeuge/Blender)
+Werkzeuge/Blender/*.blend
+Werkzeuge/Blender/*.blend1
+# Obsidian-Arbeitsstand
+Gehirn/.obsidian/workspace*.json
+Werkzeuge/Modelle/

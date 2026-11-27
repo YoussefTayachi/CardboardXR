@@ -8,10 +8,19 @@
 # Third-party actions are pinned to full commit SHAs (the comment is the tag it was resolved from).
 name: iOS IPA
 
+# Youssef: auch bei jedem Push auf main, der das Spiel ändert, damit Cloud-Sitzungen nach dem Pushen
+# eine fertige .ipa bekommen. Nur Doku (Gehirn, Werkzeuge) löst keinen Bau aus.
 on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+    branches:
+      - main
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/ios-ipa.yml'
   workflow_dispatch:
 
 jobs:
