@@ -23,6 +23,9 @@ Ziel-Look: Qualität wie Pokémon GO (glänzend, sauber, lebendig), aber **eigen
    - Blender-Dateien: `Werkzeuge/Blender/echse_3d.blend`, `schildkroete_3d.blend`.
 4. **Unity:** FBX und Texturen in `Demos/<Name>/Modelle/`. Ein `AssetPostprocessor` (in `KampfSetup.cs`) stellt `animationType = Legacy` und keine Materialien aus der Datei ein. Clips heißen `Rig|Idle` usw., `ModellAnim` sucht sie über den Teil nach `|`. Material URP Lit mit `_BaseMap` (und `_BumpMap` plus `_NORMALMAP`).
 
+## Weg für Menschen (Elementduell)
+Fertige Figur statt Generieren: Quaternius „Universal Base Characters“ plus „Universal Animation Library“ (CC0, Gratis-Fassungen von itch.io, liegen entpackt in `C:/q`). Skript `C:/q/skripte/bauen.py` setzt Körper, Haare und einen aus dem Körpernetz geschnittenen Anzug zusammen, hängt die gewünschten Clips als NLA-Spuren an und exportiert eine FBX mit Legacy-Clips. Anime-Look über `Demos/Duell/Shader/DuellToon.shader`.
+
 ## Kleine Werkzeuge
 - `Werkzeuge/freistellen.py`: Konzeptbild freistellen (weißer Hintergrund weg), für Bildfiguren als schnellen Prototyp.
 - Schnelle Bildfigur als Platzhalter: freigestelltes Bild auf einem Quad, immer zur Kamera gedreht, mit Stauchen und Strecken animiert (Windows-Prototyp `VR_Brille/Monsterkampf/Assets/Scripts/FigurAnim.cs`). Reicht zum Ausprobieren, in Mixed Reality aber flach.

@@ -6,19 +6,25 @@ tags: [vrgames/spiel]
 ---
 # Elementduell
 
-## Stand 27.11.2026
-- Gebaut als Demo `Duell` (Commit a741c1e), Katalog-Index 6, Startoption `demo 6`. Kompiliert lokal, 10 EditMode-Tests grün. **Auf dem iPhone noch nicht getestet.**
-- Gegner ist kein generiertes Modell, sondern der **Felsgeist**: schwebende Felsbrocken (Netz aus Code, kantig, Steintextur aus Rauschen) um einen glühenden Kern, mit Augen und zwei Fäusten. Zerfällt mit Physik, wenn er verliert.
-- Klänge aus Code (`DuellKlang`), keine Musik (das Mikrofon soll nicht auf Musik hören).
-- Panel links: Leben, Stand, Kraft, Mikro-Spitze und Stoß in g live, damit man die Schwellen beim Testen sieht. Knöpfe für alle Techniken als Ersatz.
-- Log-Zeilen zum Einstellen: `[Duell] Ton Spitze … Hell …` (jeder laute Ton), `[Duell] Stoß … g` (jeder Ruck), `[Duell] Geste …`, `[Duell] Treffer …`.
+## Stand 27.11.2026, abends (Fassung 2, Commit ed25460)
+- Fassung 1 lief auf dem iPhone. Youssef: sieht cool aus, aber eng, Gegner zu nah, Steinwand verdeckt alles, Gegner soll ein Mensch sein, Feuer mehr leuchten und Anime-Stil.
+- **Gegner ist jetzt ein menschlicher Bändiger**: Figur aus Quaternius „Universal Base Characters“ (Superhero Male, CC0), Haare „SimpleParted“, Kampfanzug in Blender aus dem Körpernetz geschnitten (rotes Oberteil, dunkle Hose, goldener Gürtel). 14 Bewegungen aus der „Universal Animation Library“ (CC0): Bereit, Zauber, Schlag, Stampfen, Wand, Treffer, TrefferKopf, Rolle, Tod, Jubel, Gehen, Laufen, Ruhe, Stoss. Bau-Skript: `C:/q/skripte/bauen.py` (Blender im Hintergrund).
+- **Anime-Look:** eigener Shader `Shader/DuellToon.shader` mit zwei Lichtstufen, glühendem Randlicht, dunklem Umriss (zweiter Durchgang `SRPDefaultUnlit`) und Schatten aufs Zimmer.
+- **Feuer leuchtet mehr:** weiß glühender Kern, zwei Lichthöfe, Leuchtspur (`TrailRenderer`), Druckwellen-Ringe beim Wurf und Einschlag, flackerndes Punktlicht, Blitze klingen weich aus.
+- **Steinwand realistischer:** sechs schräge Platten brechen versetzt mit Nachfedern aus dem Boden, Bodenrisse, Staub, beim Zerfallen Brocken. Die eigene Wand ist durchscheinend, damit man den Gegner sieht.
+- **Mehr Platz:** Gegner steht mindestens 5 m weg (in Blickrichtung des Pinch), Ring breiter, er bewegt sich 1,6 m zur Seite, weich gedämpft, weicht mit einer Rolle aus. Geschosse schneller passend zur Entfernung.
+- Panel weiter weg und tiefer am linken Rand.
+- Lokal: kompiliert, 10 Tests grün, Figur in Unity geprüft (schaut zum Spieler, 14 Clips, Shader ohne Meldungen). **Auf dem iPhone noch nicht gesehen.**
+- Das Sitzungsprotokoll konnte nicht gelesen werden: iPhone war nicht angesteckt. Werkzeug dafür steht: `C:/pmd` (pymobiledevice3).
+
+![[Elementduell_Baendiger.png]]
 
 ## Dateien
 | Datei | Inhalt |
 |---|---|
 | `Scripts/DuellDemo.cs` | Rahmen: Gegner setzen, Mikrofon, Beschleunigung, Hand, Gesten auslösen, Panel, roter Rand bei Treffer |
 | `Scripts/DuellSpiel.cs` | Ring, Geschosse, Bodenwellen, Wände, Gegner-KI, Treffer, Runden; `Stachel` |
-| `Scripts/Felsgeist.cs` | Gegnerfigur und ihre Bewegung |
+| `Scripts/Baendiger.cs` | Gegnerfigur, Animationen, Hände, Ausweichen |
 | `Scripts/DuellFx.cs`, `DuellKlang.cs` | Felsnetz, Partikel, Klänge |
 | `Scripts/DuellRegeln.cs`, `DuellGesten.cs` | reine Logik, getestet in `Tests/DuellTests.cs` |
 | `Editor/DuellSetup.cs` | Katalog, Materialien, Steintextur, Szene |

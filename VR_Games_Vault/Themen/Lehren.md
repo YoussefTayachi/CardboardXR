@@ -27,6 +27,10 @@ tags: [vrgames/thema]
 - Bash-Heredocs mit langen C#-Texten scheiterten im Werkzeug („unexpected EOF“): lieber Python-Skript in eine Datei schreiben und ausführen.
 
 ## Figuren
+- **Fertige Menschen mit Bewegungen:** Quaternius (itch.io, CC0) „Universal Base Characters“ und „Universal Animation Library“ haben dasselbe Skelett (65 Knochen), die Clips passen ohne Umbau. Gratis-Fassungen: 43 Bewegungen, 2 Körper, 8 Frisuren.
+- **FBX-Export aus Blender mit NLA-Spuren:** stumm geschaltete Spuren werden nicht exportiert, die FBX hatte dann 0 Takes. Spuren nicht stumm schalten, Export durch Re-Import prüfen.
+- **Nie `read_factory_settings` über das Blender-MCP:** setzt das offene Blender zurück und entlädt das MCP-Addon. Für Skripte Blender im Hintergrund starten (`blender.exe -b --factory-startup --python skript.py`).
+- Quaternius-Figuren schauen in Unity nach -Z; das Spiel prüft die Augenlage und dreht die Figur selbst.
 - Generierte Netze sind nicht geschlossen, automatische Gewichte scheitern still (alle Punkte ohne Gewicht). Hilfsform mit Voxel-Remesh, siehe [[Figuren und Assets]].
 - Erster Blender-Skriptversuch mit Grundformen sah nach Gummispielzeug aus: generieren statt modellieren.
 - Bekannte Figuren (Glurak, Glumanda, Shiggy) als Vorlage abgelehnt. Erste Grundform-Figuren ähnelten ihnen zu sehr, die neuen Designs sind bewusst eigen.
