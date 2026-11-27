@@ -9,7 +9,7 @@
 name: iOS IPA
 
 # Youssef: auch bei jedem Push auf main, der das Spiel ändert, damit Cloud-Sitzungen nach dem Pushen
-# eine fertige .ipa bekommen. Nur Doku (Gehirn, Werkzeuge) löst keinen Bau aus.
+# eine fertige .ipa bekommen. Nur Doku (VR_Games_Vault, Werkzeuge) löst keinen Bau aus.
 on:
   push:
     tags:

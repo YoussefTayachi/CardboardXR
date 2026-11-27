@@ -1,5 +1,5 @@
 ---
-kurz: Startseite des VR-Games-Gehirns, zuerst lesen
+kurz: Startseite des VR-Games-Vaults, zuerst lesen
 stand: 2026-11-27
 tags: [vrgames/start]
 ---
@@ -42,4 +42,4 @@ Youssefs eigene Mixed-Reality-Spiele fürs iPhone, gespielt in einer selbst gedr
 - Committen und pushen in einem Zug.
 - Erst messen, dann behaupten. Auf dem Handy testet Youssef, Claude kann es nicht sehen: nach jedem Bau sagen, was ungetestet ist.
 - Fehlt ein Teil, erst im Bestand suchen (ROYO-Lager), nicht Kaufen vorschlagen. Standard-Lizenzen bei Installationen einfach akzeptieren.
-- Nach getaner Arbeit: Zeile ins Logbuch (`Gehirn/Logbuch/<datum>.md`), diese Seite aktualisieren.
+- Nach getaner Arbeit: Zeile ins Logbuch (`VR_Games_Vault/Logbuch/<datum>.md`), diese Seite aktualisieren.

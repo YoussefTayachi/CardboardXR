@@ -76,5 +76,5 @@ crashlytics-build.properties
 Werkzeuge/Blender/*.blend
 Werkzeuge/Blender/*.blend1
 # Obsidian-Arbeitsstand
-Gehirn/.obsidian/workspace*.json
+VR_Games_Vault/.obsidian/workspace*.json
 Werkzeuge/Modelle/
