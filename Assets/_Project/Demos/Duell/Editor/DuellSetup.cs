@@ -30,17 +30,25 @@ namespace ProjectBootstrap
 
         public override void BuildScene(string folder)
         {
-            var steinTextur = StereoBuilder.SaveAsset(Steintextur(), $"{folder}/Stein.asset");
+            // Fels mit echter Felsfoto-Textur und Normalenkarte (Poly Haven, cliff_side, CC0)
+            var steinTextur = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/Modelle/Fels_Farbe.jpg");
+            var felsNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/Modelle/Fels_Normal.jpg");
             var fels = new Material(Shader.Find(LitShaderName)) { name = "Fels" };
             fels.SetTexture("_BaseMap", steinTextur);
+            fels.SetTextureScale("_BaseMap", new Vector2(1.5f, 1.5f));
             fels.SetColor("_BaseColor", Color.white);
-            fels.SetFloat("_Smoothness", 0.12f);
+            fels.SetFloat("_Smoothness", 0.18f);
+            fels.SetTexture("_BumpMap", felsNormal);
+            fels.SetFloat("_BumpScale", 1.3f);
+            fels.EnableKeyword("_NORMALMAP");
             fels.SetFloat("_Metallic", 0f);
             StereoBuilder.SaveAsset(fels, $"{folder}/Fels.mat");
 
             // Durchscheinender Fels für die eigene Wand des Spielers
             var felsGlas = new Material(Shader.Find(LitShaderName)) { name = "Fels Glas" };
             felsGlas.SetTexture("_BaseMap", steinTextur);
+            felsGlas.SetTexture("_BumpMap", felsNormal);
+            felsGlas.EnableKeyword("_NORMALMAP");
             felsGlas.SetColor("_BaseColor", new Color(0.75f, 0.68f, 0.6f, 0.42f));
             felsGlas.SetFloat("_Smoothness", 0.2f);
             felsGlas.SetFloat("_Surface", 1f);
@@ -65,6 +73,11 @@ namespace ProjectBootstrap
             // Spur und Ring: weiche Formen aus Code, additiv
             var spur = Partikel(teilchenShader(), "Spur", null, true, folder, Streifen(), "Streifen");
             var ring = Partikel(teilchenShader(), "Ring", null, true, folder, RingTextur(), "RingTextur");
+            var glanz = Partikel(teilchenShader(), "Glanz", $"{folder}/Fx/Licht.png", true, folder);
+            var funkenbild = Partikel(teilchenShader(), "Funkenbild", $"{folder}/Fx/Funke.png", true, folder);
+            var ausbruch = Partikel(teilchenShader(), "Ausbruch", $"{folder}/Fx/Ausbruch.png", true, folder);
+            var brandfleck = Partikel(teilchenShader(), "Brandfleck", $"{folder}/Fx/Brandfleck.png", false, folder);
+            var holo = Partikel(teilchenShader(), "Holo", null, true, folder, Weiss(), "Weiss");
 
             var leuchten = new Material(DemoAssets.Unlit) { name = "Leuchten" };
             leuchten.SetColor("_BaseColor", new Color(1f, 0.6f, 0.2f));
@@ -92,6 +105,11 @@ namespace ProjectBootstrap
             so.FindProperty("m_FelsGlas").objectReferenceValue = felsGlas;
             so.FindProperty("m_Spur").objectReferenceValue = spur;
             so.FindProperty("m_Ring").objectReferenceValue = ring;
+            so.FindProperty("m_Glanz").objectReferenceValue = glanz;
+            so.FindProperty("m_Funkenbild").objectReferenceValue = funkenbild;
+            so.FindProperty("m_Ausbruch").objectReferenceValue = ausbruch;
+            so.FindProperty("m_Brandfleck").objectReferenceValue = brandfleck;
+            so.FindProperty("m_Holo").objectReferenceValue = holo;
             so.FindProperty("m_Figur").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/Modelle/Baendiger.fbx");
             so.FindProperty("m_Haut").objectReferenceValue = haut;
             so.FindProperty("m_Haare").objectReferenceValue = haare;
@@ -153,6 +171,15 @@ namespace ProjectBootstrap
             m.SetColor("_RimColor", rand);
             m.SetFloat("_OutlineWidth", name == "Augen" ? 0f : 0.0045f);
             return StereoBuilder.SaveAsset(m, $"{folder}/Figur {name}.mat");
+        }
+
+        // Reines Weiß für Hologramm-Flächen.
+        static Texture2D Weiss()
+        {
+            var t = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "Weiss" };
+            for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) t.SetPixel(x, y, Color.white);
+            t.Apply();
+            return t;
         }
 
         // Weißer Streifen, der zu den Rändern weich ausläuft: für Leuchtspuren.
@@ -249,7 +276,7 @@ namespace ProjectBootstrap
 
         void OnPreprocessTexture()
         {
-            if (assetPath.Contains("/Demos/Duell/Modelle/") && assetPath.EndsWith("_Normal.png"))
+            if (assetPath.Contains("/Demos/Duell/Modelle/") && assetPath.Contains("_Normal."))
                 ((TextureImporter)assetImporter).textureType = TextureImporterType.NormalMap;
             if (!assetPath.Contains("/Demos/Duell/Fx/")) return;
             var ti = (TextureImporter)assetImporter;

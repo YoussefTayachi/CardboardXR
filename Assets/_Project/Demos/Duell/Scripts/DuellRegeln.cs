@@ -100,6 +100,12 @@ namespace CardboardXR.Demos.Duell
             return Mathf.Max(1, Mathf.RoundToInt(s));
         }
 
+        public static bool IstVolltreffer(float wurf) => wurf < 0.1f;
+
+        // Kombo: jeder weitere Treffer in Folge macht 10 % mehr Schaden, höchstens 50 %.
+        public static float KomboFaktor(int kombo) => 1f + Mathf.Clamp(kombo - 1, 0, 5) * 0.1f;
+        public const float k_KomboZeit = 3f;   // s, so lange hält eine Kombo
+
         // Schnittpunkt eines Strahls mit dem Boden in der Höhe hoehe.
         public static bool BodenPunkt(Ray strahl, float hoehe, out Vector3 punkt)
         {

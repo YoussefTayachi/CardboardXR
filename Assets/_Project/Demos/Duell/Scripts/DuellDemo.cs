@@ -23,6 +23,7 @@ namespace CardboardXR.Demos.Duell
     {
         [SerializeField] GameObject m_Anker;
         [SerializeField] Material m_Fels, m_FelsGlas, m_Leuchten, m_Flaeche, m_Flamme, m_FlammeHell, m_Rauch, m_Glut, m_Punkt, m_Spur, m_Ring;
+        [SerializeField] Material m_Glanz, m_Funkenbild, m_Ausbruch, m_Brandfleck, m_Holo;
         [SerializeField] GameObject m_Figur;
         [SerializeField] Material m_Haut, m_Haare, m_Augen, m_Oberteil, m_Hose, m_Guertel;
 
@@ -62,6 +63,8 @@ namespace CardboardXR.Demos.Duell
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void DuellAudioAufnahme();
 #endif
 
+        DuellHud.Leisten m_Leisten;
+
         // Treffer-Rand
         Renderer m_Rand;
         float m_RandBis;
@@ -72,6 +75,8 @@ namespace CardboardXR.Demos.Duell
             DuellFx.Fels = m_Fels; DuellFx.Leuchten = m_Leuchten; DuellFx.Flaeche = m_Flaeche; DuellFx.Flamme = m_Flamme;
             DuellFx.FlammeHell = m_FlammeHell; DuellFx.Rauch = m_Rauch; DuellFx.Glut = m_Glut; DuellFx.Punkt = m_Punkt;
             DuellFx.FelsGlas = m_FelsGlas; DuellFx.Spur = m_Spur; DuellFx.Ring = m_Ring;
+            DuellFx.Glanz = m_Glanz; DuellFx.Funkenbild = m_Funkenbild; DuellFx.Ausbruch = m_Ausbruch; DuellFx.Brandfleck = m_Brandfleck; DuellFx.Holo = m_Holo;
+            DuellHud.Holo = m_Holo; DuellHud.Kopf = core.Head;
             Baendiger.Vorlage = m_Figur; Baendiger.Haut = m_Haut; Baendiger.Haare = m_Haare; Baendiger.Augen = m_Augen;
             Baendiger.Oberteil = m_Oberteil; Baendiger.Hose = m_Hose; Baendiger.Guertel = m_Guertel;
             DuellKlang.Erzeugen();
@@ -98,6 +103,8 @@ namespace CardboardXR.Demos.Duell
             if (m_Rand != null) Destroy(m_Rand.gameObject);
             if (m_Handflamme != null) Destroy(m_Handflamme);
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
+            if (m_Leisten != null) Destroy(m_Leisten.gameObject);
+            DuellHud.Zeit.Zuruecksetzen();
             Debug.Log("[Duell] Verlassen");
         }
 
@@ -113,6 +120,7 @@ namespace CardboardXR.Demos.Duell
             if (m_Hinweis != null) Destroy(m_Hinweis.gameObject);
             m_Hinweis = null;
             BauePanel();
+            if (m_Leisten == null) m_Leisten = DuellHud.Leisten.Bauen();
             m_Spiel.Neustart(true);
         }
 
@@ -205,6 +213,12 @@ namespace CardboardXR.Demos.Duell
             var stampf = Stampfen(t, dt);
             Rand(t);
             if (m_Spiel == null || m_Status == null) return;
+            if (m_Leisten != null)
+            {
+                m_Leisten.Leben = m_Spiel.SpielerLeben / (float)DuellRegeln.k_Leben;
+                m_Leisten.Kraft = m_Spiel.SpielerKraft / DuellRegeln.k_KraftMax;
+                m_Leisten.Kombo = m_Spiel.Kombo;
+            }
             m_Status.text = $"Du {m_Spiel.SpielerLeben}   ·   Felsgeist {m_Spiel.GegnerLeben}   ·   Stand {m_Spiel.SiegeSpieler}:{m_Spiel.SiegeGegner}";
 
             var hand = m_Core.HandTracker;
@@ -357,7 +371,9 @@ namespace CardboardXR.Demos.Duell
             m_Core.Placer.RemoveAll();
             m_Core.Placer.ObjectPrefab = m_Anker;
             if (m_Panel != null) Destroy(m_Panel.gameObject);
-            m_Panel = null; m_Status = null; m_Meldung = null; m_Sensoren = null;
+            if (m_Leisten != null) Destroy(m_Leisten.gameObject);
+            DuellHud.Zeit.Zuruecksetzen();
+            m_Panel = null; m_Status = null; m_Meldung = null; m_Sensoren = null; m_Leisten = null;
             BaueHinweis();
             Debug.Log("[Duell] Gegner wird versetzt");
         }

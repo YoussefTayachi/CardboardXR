@@ -16,8 +16,8 @@ namespace CardboardXR.Demos.Duell
             Zuenden = Rauschen("Zuenden", 0.28f, 0.004f, 6f, 0.15f, 0.55f, 11);
             Fauchen = Rauschen("Fauchen", 0.7f, 0.12f, 3f, 0.08f, 0.6f, 12);
             Grollen = Tief("Grollen", 0.9f, 55f, 0.45f);
-            Krachen = Knacks("Krachen", 0.4f, 0.8f);
-            Einschlag = Rauschen("Einschlag", 0.5f, 0.005f, 5f, 0.12f, 0.8f, 13);
+            Krachen = Schichten("Krachen", 0.6f, 70f, 0.9f, 0.35f, 21);
+            Einschlag = Schichten("Einschlag", 0.55f, 95f, 0.7f, 0.12f, 22);
             Treffer = Tief("Treffer", 0.25f, 110f, 0.9f);
             Sieg = Klingeln("Sieg");
         }
@@ -30,9 +30,10 @@ namespace CardboardXR.Demos.Duell
             var q = go.AddComponent<AudioSource>();
             q.clip = clip; q.volume = lautstaerke; q.spatialBlend = 0.85f; q.minDistance = 1.5f; q.maxDistance = 12f;
             q.dopplerLevel = 0f;
+            q.pitch = Random.Range(0.9f, 1.1f);
             q.Play();
             Object.Destroy(go, clip.length + 0.1f);
-            if (sperrt) StilleBis = Mathf.Max(StilleBis, Time.time + Mathf.Min(clip.length, 0.45f));
+            if (sperrt) StilleBis = Mathf.Max(StilleBis, Time.time + Mathf.Min(clip.length + 0.1f, 0.7f));
         }
 
         // Gefiltertes Rauschen: anstieg in s, abfall als Exponent, glatt 0 bis 1 (1 ist hell, klein ist dumpf).
@@ -67,6 +68,29 @@ namespace CardboardXR.Demos.Duell
                 tief += ((float)(r.NextDouble() * 2.0 - 1.0) - tief) * 0.02f;
                 var huelle = Mathf.Min(1f, i / 400f) * Mathf.Exp(-4f * t);
                 a[i] = ((float)System.Math.Sin(phase) * 0.7f + tief * 4f) * huelle * staerke;
+            }
+            return Clip(name, a);
+        }
+
+        // Einschlag in drei Schichten: ein heller Knack (15 ms), ein tiefer Körper, der nach unten
+        // fällt, und ein rauer Nachhall mit Geröll-Knistern.
+        static AudioClip Schichten(string name, float sekunden, float hz, float staerke, float geroell, int saat)
+        {
+            var n = (int)(k_Rate * sekunden);
+            var a = new float[n];
+            var r = new System.Random(saat);
+            float tief = 0f, phase = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)k_Rate;
+                var x = (float)(r.NextDouble() * 2.0 - 1.0);
+                var knack = x * Mathf.Exp(-t / 0.006f) * 1.2f;
+                phase += 2f * Mathf.PI * hz * Mathf.Lerp(1.6f, 0.6f, Mathf.Clamp01(t / 0.25f)) / k_Rate;
+                var koerper = Mathf.Sin(phase) * Mathf.Exp(-t / 0.12f) * 0.9f;
+                tief += (x - tief) * 0.08f;
+                var hall = tief * 3f * Mathf.Exp(-t / 0.18f) * Mathf.Min(1f, t / 0.01f);
+                var korn = r.NextDouble() < 0.002 * Mathf.Exp(-t / 0.2f) * 60.0 * geroell ? x * 0.8f : 0f;
+                a[i] = (knack + koerper + hall * 0.7f + korn) * staerke;
             }
             return Clip(name, a);
         }

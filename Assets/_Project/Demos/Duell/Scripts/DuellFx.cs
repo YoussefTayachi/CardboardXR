@@ -6,7 +6,7 @@ namespace CardboardXR.Demos.Duell
     // Staub, Funken, Licht. Alles in Metern in der Welt.
     public static class DuellFx
     {
-        public static Material Fels, FelsGlas, Leuchten, Flaeche, Flamme, FlammeHell, Rauch, Glut, Punkt, Spur, Ring;
+        public static Material Fels, FelsGlas, Leuchten, Flaeche, Flamme, FlammeHell, Rauch, Glut, Punkt, Spur, Ring, Glanz, Funkenbild, Ausbruch, Brandfleck, Holo;
         static MaterialPropertyBlock s_Block;
         static Mesh[] s_Felsen;
 
@@ -197,7 +197,8 @@ namespace CardboardXR.Demos.Duell
         // Weicher Lichthof: ein großer additiver Punkt, der leicht pulsiert.
         public static ParticleSystem Hof(Transform parent, float groesse, Color farbe)
         {
-            var ps = Neu(parent, "Hof", true, Punkt);
+            var ps = Neu(parent, "Hof", true, Glanz != null ? Glanz : Punkt);
+            var tsa = ps.textureSheetAnimation; tsa.enabled = false;
             var main = ps.main;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.startLifetime = 0.35f; main.startSpeed = 0f;
@@ -247,7 +248,8 @@ namespace CardboardXR.Demos.Duell
         {
             var go = new GameObject("Entzuenden");
             go.transform.position = pos;
-            var ps = Neu(go.transform, "Funken", false, Punkt);
+            var ps = Neu(go.transform, "Funken", false, Funkenbild != null ? Funkenbild : Punkt);
+            var tsf = ps.textureSheetAnimation; tsf.enabled = false;
             var main = ps.main;
             main.duration = 0.1f; main.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.4f);
@@ -363,6 +365,44 @@ namespace CardboardXR.Demos.Duell
             return go;
         }
 
+        // Feuerstoß beim Abwurf: ein Mündungsblitz, der in Flugrichtung aufreißt.
+        public static void Abwurf(Vector3 pos, Vector3 richtung, float groesse)
+        {
+            if (Ausbruch == null) return;
+            var go = new GameObject("Abwurf");
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.LookRotation(richtung.sqrMagnitude > 1e-4f ? richtung : Vector3.forward);
+            var ps = Neu(go.transform, "Ausbruch", false, Ausbruch);
+            var ts = ps.textureSheetAnimation; ts.enabled = false;
+            var main = ps.main;
+            main.duration = 0.05f; main.startLifetime = 0.16f; main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(groesse * 0.8f, groesse * 1.2f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(1f, 0.75f, 0.35f, 1f);
+            var em = ps.emission; em.rateOverTime = 0f; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 3) });
+            var sh = ps.shape; sh.enabled = false;
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 1.4f));
+            var col = ps.colorOverLifetime; col.enabled = true; col.color = Blende(Color.white);
+            ps.Play();
+            Object.Destroy(go, 0.5f);
+        }
+
+        // Verbrannter Fleck am Boden, der langsam verblasst.
+        public static void Brandspur(Vector3 boden, float groesse)
+        {
+            if (Brandfleck == null) return;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.name = "Brandfleck";
+            go.transform.position = boden + Vector3.up * 0.004f;
+            go.transform.rotation = Quaternion.Euler(90f, Random.Range(0f, 360f), 0f);
+            go.transform.localScale = Vector3.one * groesse;
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = Brandfleck;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<Verblassen>().Dauer = 6f;
+        }
+
         // ---------- Flächen, Licht ----------
 
         public static GameObject Flaechenteil(PrimitiveType typ, Transform parent, Vector3 pos, Vector3 groesse, Color farbe, Material material = null)
@@ -447,6 +487,23 @@ namespace CardboardXR.Demos.Duell
             var a = (Time.time - m_Ab) / Dauer;
             if (a >= 1f) { Destroy(gameObject); return; }
             m_L.intensity = m_Start * (1f - a) * (1f - a);
+        }
+    }
+
+    // Fläche, die nach einer Weile langsam verschwindet.
+    public class Verblassen : MonoBehaviour
+    {
+        public float Dauer = 5f;
+        float m_Ab;
+        Renderer m_R;
+
+        void Start() { m_Ab = Time.time; m_R = GetComponent<Renderer>(); DuellFx.Faerben(m_R, new Color(0.15f, 0.1f, 0.08f, 0.85f)); }
+
+        void Update()
+        {
+            var a = (Time.time - m_Ab) / Dauer;
+            if (a >= 1f) { Destroy(gameObject); return; }
+            if (a > 0.6f) DuellFx.Faerben(m_R, new Color(0.15f, 0.1f, 0.08f, 0.85f * (1f - (a - 0.6f) / 0.4f)));
         }
     }
 }

@@ -53,6 +53,16 @@ namespace CardboardXR.Demos.Duell.Tests
             Assert.AreEqual(1, DuellRegeln.Duellsieger(2, 1));
             Assert.AreEqual(0, DuellRegeln.Duellsieger(1, 1));
         }
+
+        [Test]
+        public void KomboSteigtBisFuenfzigProzent()
+        {
+            Assert.AreEqual(1f, DuellRegeln.KomboFaktor(1));
+            Assert.AreEqual(1.2f, DuellRegeln.KomboFaktor(3), 1e-5f);
+            Assert.AreEqual(1.5f, DuellRegeln.KomboFaktor(12), 1e-5f);
+            Assert.IsTrue(DuellRegeln.IstVolltreffer(0.05f));
+            Assert.IsFalse(DuellRegeln.IstVolltreffer(0.5f));
+        }
     }
 
     public class DuellGestenTests
@@ -85,6 +95,10 @@ namespace CardboardXR.Demos.Duell.Tests
             Assert.IsFalse(DuellGesten.IstKnall(leise, 0.005f));
             // laute Umgebung
             Assert.IsFalse(DuellGesten.IstKnall(knall, 0.2f));
+            // eigener Spielklang: laut, aber mittelhell (gemessen 0,3 bis 0,47)
+            Assert.IsFalse(DuellGesten.IstKnall(new Klang { Spitze = 0.9f, Pegel = 0.2f, Helligkeit = 0.45f }, 0.01f));
+            // echter Schnipser aus dem Test: Spitze 0,23, Helligkeit 1,07
+            Assert.IsTrue(DuellGesten.IstKnall(new Klang { Spitze = 0.23f, Pegel = 0.02f, Helligkeit = 1.07f }, 0.003f));
         }
 
         [Test]

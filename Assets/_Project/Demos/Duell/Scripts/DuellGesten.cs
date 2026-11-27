@@ -22,12 +22,12 @@ namespace CardboardXR.Demos.Duell
     public static class DuellGesten
     {
         // Mikrofon
-        public const float k_KnallSpitze = 0.16f;     // Mindestausschlag
+        public const float k_KnallSpitze = 0.12f;     // Mindestausschlag (echte Schnipser: 0,14 bis 0,65)
         public const float k_KnallAbstand = 5f;       // so viel lauter als der Grundpegel
-        public const float k_KnallHell = 0.3f;        // Mindesthelligkeit
+        public const float k_KnallHell = 0.6f;        // Mindesthelligkeit (Schnipser 0,67 bis 1,07, Spielklänge 0,3 bis 0,47)
         // Beschleunigung
-        public const float k_StampfG = 0.32f;         // g, Stoß entlang der Schwerkraft
-        public const float k_StampfKopfTempo = 0.7f;  // m/s, schneller läuft man, dann zählt der Stoß nicht
+        public const float k_StampfG = 0.18f;         // g, Stoß entlang der Schwerkraft (gemessen 0,2 bis 0,37)
+        public const float k_StampfKopfTempo = 0.5f;  // m/s, schneller läuft man, dann zählt der Stoß nicht
         // Hand
         public const float k_Eingerollt = 1.4f;
         public const float k_Gestreckt = 1.6f;
