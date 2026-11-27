@@ -1,0 +1,283 @@
+using System.Collections;
+using System.Collections.Generic;
+using CardboardXR.UI;
+using TMPro;
+using UnityEngine;
+
+namespace CardboardXR.Demos.Kampf
+{
+    // Der Kampf selbst, auf der verankerten Arena: baut die beiden Figuren, steuert die Schildkröte,
+    // rechnet Angriffe ab und zeigt Lebensbalken und Schadenszahlen über den Köpfen. Die Arena ist
+    // um KampfRegeln.k_Massstab verkleinert, alles darunter rechnet in Arena-Einheiten.
+    public class KampfSpiel : MonoBehaviour
+    {
+        public Kreatur Spieler, Gegner;
+        public bool Laeuft { get; private set; }
+        public bool Pausiert;
+        public string Sieger { get; private set; }
+        public Transform Kopf;            // die Kamera, für Balken und Zahlen, die zum Betrachter zeigen
+        public event System.Action<string> Meldung;
+
+        Vector3? m_Ziel;
+        float m_GegnerDenktAb;
+        readonly List<(Transform t, TMP_Text text, float geboren, Color farbe)> m_Zahlen = new();
+        readonly Dictionary<Kreatur, (Transform balken, Transform fuellung, Renderer fuellRenderer)> m_Balken = new();
+
+        public static KampfSpiel Bauen(Transform anker, GameObject echse, Material echseMat, GameObject schildkroete, Material schildMat, Transform kopf)
+        {
+            var go = new GameObject("Arena");
+            go.transform.SetParent(anker, false);
+            go.transform.localScale = Vector3.one * KampfRegeln.k_Massstab;
+            var spiel = go.AddComponent<KampfSpiel>();
+            spiel.Kopf = kopf;
+            spiel.Randmarke();
+            spiel.Spieler = spiel.Figur("Feuer-Echse", echse, echseMat, 1.9f, Element.Feuer, true, new Vector3(0f, 0.12f, 0.34f), 5f);
+            spiel.Gegner = spiel.Figur("Wasser-Schildkröte", schildkroete, schildMat, 1.8f, Element.Wasser, false, new Vector3(0f, 0.04f, 0.26f), 3.6f);
+            spiel.Spieler.Gegner = spiel.Gegner;
+            spiel.Gegner.Gegner = spiel.Spieler;
+            spiel.Neustart();
+            return spiel;
+        }
+
+        // Ein dünner Kreis am Boden zeigt, wie weit die Arena reicht.
+        void Randmarke()
+        {
+            const int teile = 48;
+            for (var i = 0; i < teile; i++)
+            {
+                var a = i * Mathf.PI * 2f / teile;
+                var p = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (KampfRegeln.k_ArenaRadius + 0.6f);
+                var s = KampfFx.Flaechenteil(PrimitiveType.Cube, transform, p + Vector3.up * 0.02f, new Vector3(0.5f, 0.03f, 0.12f), new Color(1f, 1f, 1f, 0.35f));
+                s.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg + 90f, 0f);
+            }
+        }
+
+        Kreatur Figur(string name, GameObject prefab, Material mat, float groesse, Element typ, bool spieler, Vector3 maulVersatz, float tempo)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(transform, false);
+            var modell = Instantiate(prefab, root.transform);
+            modell.name = "Modell";
+            modell.transform.localPosition = Vector3.zero;
+            modell.transform.localRotation = Quaternion.identity;
+            modell.transform.localScale = Vector3.one * groesse;
+            foreach (var r in modell.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
+            }
+            var weltmass = groesse * KampfRegeln.k_Massstab;
+
+            var kopf = Suchen(modell.transform, "Kopf");
+            var maul = new GameObject("Maul").transform;
+            maul.SetParent(root.transform, false);
+            var fm = maul.gameObject.AddComponent<Folgen>();
+            fm.Knochen = kopf; fm.Koerper = root.transform; fm.Versatz = maulVersatz * weltmass;
+
+            if (typ == Element.Feuer)
+            {
+                var t7 = Suchen(modell.transform, "Schwanz7");
+                var t6 = Suchen(modell.transform, "Schwanz6");
+                if (t7 != null && t6 != null)
+                {
+                    var spitze = new GameObject("Schwanzflamme").transform;
+                    spitze.SetParent(root.transform, false);
+                    var fs = spitze.gameObject.AddComponent<Folgen>();
+                    fs.Knochen = t7; fs.Koerper = root.transform; fs.Aufrecht = true;
+                    fs.Versatz = Quaternion.Inverse(root.transform.rotation) * (t7.position - t6.position).normalized * 0.28f * weltmass;
+                    KampfFx.Schwanzflamme(spitze);
+                }
+            }
+
+            root.AddComponent<ModellAnim>();
+            var k = root.AddComponent<Kreatur>();
+            k.Anzeigename = name; k.Typ = typ; k.Maul = maul; k.IstSpieler = spieler; k.Tempo = tempo;
+            Lebensbalken(k, groesse * 1.45f);
+            return k;
+        }
+
+        static Transform Suchen(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t) { var f = Suchen(c, name); if (f != null) return f; }
+            return null;
+        }
+
+        void Lebensbalken(Kreatur k, float hoehe)
+        {
+            var balken = new GameObject("Lebensbalken").transform;
+            balken.SetParent(k.transform, false);
+            balken.localPosition = Vector3.up * hoehe;
+            KampfFx.Flaechenteil(PrimitiveType.Quad, balken, Vector3.zero, new Vector3(1.7f, 0.22f, 1f), new Color(0.1f, 0.1f, 0.1f, 0.8f));
+            var fuellung = new GameObject("Fuellung").transform;
+            fuellung.SetParent(balken, false);
+            fuellung.localPosition = new Vector3(-0.8f, 0f, -0.01f);
+            var f = KampfFx.Flaechenteil(PrimitiveType.Quad, fuellung, new Vector3(0.8f, 0f, 0f), new Vector3(1.6f, 0.14f, 1f), Color.green);
+            m_Balken[k] = (balken, fuellung, f.GetComponent<Renderer>());
+        }
+
+        public void Neustart()
+        {
+            Spieler.Zuruecksetzen(new Vector3(0f, 0f, 4f), 180f);   // nah beim Betrachter, Blick in die Arena
+            Gegner.Zuruecksetzen(new Vector3(0f, 0f, -4f), 0f);
+            m_Ziel = null;
+            Sieger = null;
+            Laeuft = true;
+            m_GegnerDenktAb = Time.time + 1.5f;
+            Melden("Der Kampf beginnt. Wasser ist stark gegen Feuer, weich dem Strahl aus!");
+            Debug.Log("[Kampf] Neue Runde");
+        }
+
+        void Melden(string text) => Meldung?.Invoke(text);
+
+        // Der Spieler läuft zu einem Punkt (in Weltkoordinaten, etwa wo der Blick den Boden trifft).
+        public void LaufeZu(Vector3 welt)
+        {
+            if (!Laeuft) return;
+            var lokal = transform.InverseTransformPoint(welt);
+            m_Ziel = KampfRegeln.InArena(lokal, KampfRegeln.k_ArenaRadius);
+        }
+
+        public bool Trifft(Vector3 welt)
+        {
+            var lokal = transform.InverseTransformPoint(welt); lokal.y = 0f;
+            return lokal.magnitude <= KampfRegeln.k_ArenaRadius + 1.5f;
+        }
+
+        public void Angreifen(Angriff a) => Versuche(Spieler, a);
+
+        public void SpielerWeicht()
+        {
+            var seite = Spieler.transform.localRotation * (Random.value < 0.5f ? Vector3.right : Vector3.left);
+            Spieler.Ausweichen(seite);
+        }
+
+        void Update()
+        {
+            if (Spieler == null || Gegner == null) return;
+            BalkenUndZahlen();
+            if (!Laeuft || Pausiert) return;
+            var dt = Time.deltaTime;
+
+            if (m_Ziel.HasValue && Spieler.KannHandeln)
+            {
+                var weg = m_Ziel.Value - Spieler.Pos; weg.y = 0f;
+                if (weg.magnitude < 0.3f) m_Ziel = null;
+                else Spieler.Laufen(weg, dt);
+            }
+            Spieler.ZumGegnerDrehen(8f, dt);
+            Gegnerzug(dt);
+
+            if (!Spieler.Lebt || !Gegner.Lebt)
+            {
+                Laeuft = false;
+                Sieger = Spieler.Lebt ? "Du hast gewonnen!" : "Die Wasser-Schildkröte hat gewonnen!";
+                Melden(Sieger);
+                Debug.Log($"[Kampf] Ende: {Sieger} Leben Echse {Spieler.Leben}, Schildkröte {Gegner.Leben}");
+            }
+        }
+
+        void Gegnerzug(float dt)
+        {
+            Gegner.ZumGegnerDrehen(5f, dt);
+            if (!Gegner.KannHandeln) return;
+            var abstand = Vector3.Distance(Gegner.Pos, Spieler.Pos);
+            var zuSpieler = (Spieler.Pos - Gegner.Pos).normalized;
+            var seitlich = Vector3.Cross(Vector3.up, zuSpieler) * Mathf.Sin(Time.time * 0.7f);
+            if (abstand > 5.5f) Gegner.Laufen(zuSpieler + seitlich * 0.5f, dt);
+            else if (abstand < 3f && Gegner.Leben > 40) Gegner.Laufen(-zuSpieler + seitlich, dt);
+            else Gegner.Laufen(seitlich * 0.6f, dt);
+
+            if (Time.time < m_GegnerDenktAb) return;
+            m_GegnerDenktAb = Time.time + Random.Range(0.4f, 0.9f);
+            if (Gegner.Bereit(KampfRegeln.Panzerschutz) && Gegner.Leben < 60 && Random.value < 0.35f)
+            {
+                Gegner.BereitAb[KampfRegeln.Panzerschutz] = Time.time + KampfRegeln.Panzerschutz.Abklingzeit;
+                Gegner.PanzerBis = Time.time + 2.5f;
+                Gegner.BeschaeftigtBis = Time.time + 0.6f;
+                Melden("Die Schildkröte zieht sich in den Panzer zurück!");
+                return;
+            }
+            if (abstand < KampfRegeln.Panzerstoss.Reichweite && Gegner.Bereit(KampfRegeln.Panzerstoss) && Random.value < 0.7f) { Versuche(Gegner, KampfRegeln.Panzerstoss); return; }
+            if (abstand < KampfRegeln.Wasserstrahl.Reichweite && Gegner.Bereit(KampfRegeln.Wasserstrahl)) Versuche(Gegner, KampfRegeln.Wasserstrahl);
+        }
+
+        void Versuche(Kreatur a, Angriff m)
+        {
+            if (!Laeuft || Pausiert || !a.KannHandeln || !a.Bereit(m)) return;
+            a.BereitAb[m] = Time.time + m.Abklingzeit;
+            a.BeschaeftigtBis = Time.time + m.Ansage + 0.25f;
+            a.SendMessage("Attack", m.Ansage, SendMessageOptions.DontRequireReceiver);
+            Melden($"{a.Anzeigename} setzt {m.Name} ein!");
+            Debug.Log($"[Kampf] {a.Anzeigename}: {m.Name}");
+            StartCoroutine(Ablauf(a, m));
+        }
+
+        IEnumerator Ablauf(Kreatur a, Angriff m)
+        {
+            var ansage = KampfFx.Ansage(a.transform, m);
+            yield return new WaitForSeconds(m.Ansage);
+            if (ansage != null) Destroy(ansage);
+            if (!a.Lebt || !Laeuft) yield break;
+
+            if (m.Typ == Element.Feuer) KampfFx.Flammenwurf(a.Maul, m.Reichweite);
+            else if (m.Typ == Element.Wasser) KampfFx.Wasserstrahl(a.Maul, m.Reichweite);
+            else { KampfFx.Kratzer(a.transform); a.transform.localPosition += a.Blick * 0.6f; }
+
+            yield return new WaitForSeconds(m.Typ == Element.Normal ? 0.05f : 0.25f);
+            var t = a.Gegner;
+            if (!KampfRegeln.InReichweite(a.Pos, a.Blick, t.Pos, m.Reichweite, m.KegelGrad)) { Zahl(t, "Daneben!", Color.white); yield break; }
+            if (t.Weicht) { Zahl(t, "Ausgewichen!", new Color(0.7f, 1f, 0.7f)); Debug.Log($"[Kampf] {t.Anzeigename} ausgewichen"); yield break; }
+
+            var wirkung = KampfRegeln.Wirkung(m.Typ, t.Typ);
+            var voll = Random.value < 0.1f;
+            var schaden = KampfRegeln.Schaden(m.Staerke, wirkung, m.Typ == a.Typ, Time.time < t.PanzerBis, voll, Random.Range(0.9f, 1.1f));
+            t.Treffer(schaden);
+            var farbe = wirkung > 1f ? new Color(1f, 0.9f, 0.2f) : wirkung < 1f ? new Color(0.75f, 0.75f, 0.75f) : Color.white;
+            Zahl(t, "-" + schaden + (voll ? " Volltreffer!" : ""), farbe);
+            if (wirkung > 1f) Melden("Das ist sehr effektiv!");
+            else if (wirkung < 1f) Melden("Das ist nicht sehr effektiv ...");
+            Debug.Log($"[Kampf] {t.Anzeigename} trifft es mit {schaden}, Leben {t.Leben}");
+        }
+
+        void Zahl(Kreatur k, string text, Color farbe)
+        {
+            var go = new GameObject("Zahl");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = k.Pos + Vector3.up * (k.IstSpieler ? 3.1f : 3f);
+            var tmp = go.AddComponent<TextMeshPro>();
+            var assets = M3Assets.Instance;
+            if (assets != null && assets.Medium != null) tmp.font = assets.Medium;
+            tmp.text = text;
+            tmp.fontSize = 6f;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.color = farbe;
+            m_Zahlen.Add((go.transform, tmp, Time.time, farbe));
+        }
+
+        // Balken und Zahlen zeigen zum Betrachter; Zahlen steigen auf und verblassen.
+        void BalkenUndZahlen()
+        {
+            var blick = Kopf != null ? Kopf.rotation : Quaternion.identity;
+            foreach (var (k, (balken, fuellung, r)) in m_Balken)
+            {
+                balken.rotation = blick;
+                var anteil = Mathf.Clamp01((float)k.Leben / k.MaxLeben);
+                fuellung.localScale = new Vector3(Mathf.Max(0.001f, anteil), 1f, 1f);
+                KampfFx.Faerben(r, anteil > 0.5f ? new Color(0.3f, 0.85f, 0.35f) : anteil > 0.2f ? new Color(0.95f, 0.8f, 0.2f) : new Color(0.9f, 0.25f, 0.2f));
+            }
+            for (var i = m_Zahlen.Count - 1; i >= 0; i--)
+            {
+                var (t, text, geboren, farbe) = m_Zahlen[i];
+                var alter = Time.time - geboren;
+                if (alter > 1.2f || t == null) { if (t != null) Destroy(t.gameObject); m_Zahlen.RemoveAt(i); continue; }
+                t.localPosition += Vector3.up * Time.deltaTime;
+                t.rotation = blick;
+                farbe.a = 1f - alter / 1.2f;
+                text.color = farbe;
+            }
+        }
+    }
+}
