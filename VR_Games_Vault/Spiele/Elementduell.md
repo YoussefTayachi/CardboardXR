@@ -1,10 +1,32 @@
 ---
-kurz: Plan für ein 1-gegen-1-Elementkampfspiel, Feuer per Schnipsen, Erde per Stampfen und Faustschlag, Schild und echtes Ausweichen
-stand: 2026-11-27
+kurz: 1-gegen-1-Elementkampf mit fünf Elementen (Feuer, Erde, Blitz, Luft, Arkan), echtem Zielen, Ausweichen und Kontrolle
+stand: 2026-11-28
 status: gebaut
 tags: [vrgames/spiel]
 ---
 # Elementduell
+
+## Stand 28.11.2026, mittags (Commit 2b28122, Bau mit e1ae464)
+Youssefs Test von Bau 46131011236: „schon viel besser, macht Spaß“. Probleme:
+| Rückmeldung | Ursache im Code | Jetzt |
+|---|---|---|
+| Feuer und Blitz sind Point-and-Click | Zielhilfe 28 Grad, Kugelblitz lenkte nach, Einschläge immer auf den Füßen des Gegners | Zielhilfe 3 Grad, nichts lenkt nach, Einschlag am gezielten Bodenpunkt (höchstens 9 m) |
+| Ausweichen nicht verstanden | keine Rückmeldung, Gegner traf fast immer | Computer zeigt eine Ziellinie und hält das Ziel; wer rausgeht, sieht AUSGEWICHEN, bekommt +12 Kraft und kurz Zeitlupe |
+| eigenes Leben nie gesehen | Leisten 34 Grad unter dem Blick | Leisten oben im Blickfeld: du links (Leben, Kraft), Gegner rechts, Stand in der Mitte; Treffer lassen sie wackeln, weißer Rest schmilzt ab |
+| unklar, was welche Technik auslöst | Text klein im Panel | Technikkarte beim Blick nach unten (und 7 s zu Beginn): Rolle, Bewegung, Fackel-Druck |
+| Charakter selbst sehen | nur die Hand | Unterarm mit Ärmel in Elementfarbe und leuchtendem Armband, Hand flammt beim Wirken auf |
+
+Neu: jedes Element hat **schnell, stark, Kontrolle, Schutz** (Fackel kurz, doppelt, lang = die ersten drei). Kontrolle betäubt, wirft um oder hält fest; in der Zeit kann man nichts wirken, danach 2 s Schutz.
+
+| Element | Schnell | Stark | Kontrolle | Schutz |
+|---|---|---|---|---|
+| Feuer | Funkenschlag (Schnipsen) | Feuerdrache (2x Schnipsen, Stoß) | Feuerwelle, umgeworfen 1,2 s (Stampfen) | Flammenschild |
+| Erde | Steinfaust (Faust vor) | Felssäule (Hand hoch) | Stachelwelle, gefangen 1,6 s (Stampfen) | Steinwand |
+| Blitz | Blitzstrahl (Zeigen) | Donnerschlag (Stampfen) | Kugelblitz, betäubt 1,5 s (Schnipsen) | Blitzschild |
+| Luft | Windklinge (Schnipsen) | Wirbelsturm, zieht am Boden (Stoß) | Aufwind, schleudert hoch 1,5 s (Hand hoch, Stampfen) | Sturmwand |
+| Arkan | Arkanpfeil (Zeigen, Schnipsen) | Sternenfall vom Himmel (Hand hoch) | Bannkreis, gefangen 1,8 s (Stampfen) | Spiegelschild, wirft Geschosse zurück |
+
+Offene Hand ist überall der Schild. Klänge Sturm und Glocke neu aus Code. Effekte in `Scripts/DuellFxNeu.cs`. 21 Tests grün. **Auf dem iPhone noch nicht gesehen.**
 
 ## Stand 27.11.2026, spät (Fassung 3, Commit 271d4be)
 Auswertung des ersten echten Tests (`session.log` vom iPhone, 21:28):
