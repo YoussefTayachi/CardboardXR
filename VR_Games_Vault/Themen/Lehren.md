@@ -52,6 +52,8 @@ tags: [vrgames/thema]
 - Lichthöfe und Ringe auf Quads mit URP Unlit additiv, nicht mit dem Partikel-Shader: der braucht Vertexfarben, die ein Quad nicht hat.
 - Am PC prüfen ohne iPhone: in der Prüfkopie `C:/cxk` rendert `Assets/Editor/KampfVorschau.cs` den Stadion-Modus als Bilder (Unity im Batchmodus mit `-executeMethod KampfVorschau.Render`).
 - **secret-guard blockt große Commits** („too big to check whole“): in Stücke teilen (Code, Materialien, Audio, FBX).
+- **Handtracking per iPhone-Kamera reicht nicht als Hauptsteuerung:** Hand nur in rund der Hälfte der Bilder, 15 Bilder/s, 3 erkannte Gesten in 9 min. Stimme und Kopf (Lagesensor) zuerst, Hand nur zusätzlich. Vor dem Bauen einer Steuerung erst das `session.log` messen.
+- Ein Gegner, der sich während seines Angriffs weiter zum Ziel dreht, macht Ausweichen sinnlos. Richtung beim Ausholen festhalten.
 
 ## Windows-Prototyp (VR_Brille/Monsterkampf, Built-in-Pipeline)
 - Materialien müssen als Assets in `Resources` liegen, sonst wirft Unity die Shader aus dem Bau (alles magenta).

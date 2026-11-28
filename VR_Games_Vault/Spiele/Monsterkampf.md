@@ -11,7 +11,7 @@ Demo `Kampf` (Katalog-Id `kampf`, Index 5), Ordner `Assets/_Project/Demos/Kampf/
 1. Auf den Boden etwa 2 m vor sich schauen und pinchen (oder tippen): dort steht die Arena, 2,4 m breit, ein Kreis aus Strichen am Boden.
 2. Vorn beim Spieler die **Feuer-Echse** (Spieler), hinten die **Wasser-Schildkröte** (Computer). Je rund 38 cm groß, mit Lebensbalken über dem Kopf.
 3. Laufen: auf eine Stelle in der Arena schauen und pinchen.
-4. Angreifen mit Gesten (siehe [[Gesten]]) oder über das Panel links: Flammenwurf, Kratzer, Ausweichen, Neue Runde, Arena versetzen.
+4. Befehle rufen („Feuer“, „Weg“, „Links“, „Dahin“ ...), Kopf kippen oder nicken, Handgesten, oder das Panel links. Siehe [[Gesten]].
 5. Jeder Angriff hat eine Ansage: farbiger Ring und Streifen am Boden, Zeit zum Ausweichen.
 6. Musik startet mit der Arena (Intro, dann Schleife). Einstellungspanel öffnen pausiert Kampf und Musik.
 7. Knopf **Modus** im Panel: **Stadion** schaltet auf volle VR (Kamerabild aus), Arena im Maßstab 0,55 mit Tribünen, rund 400 jubelnden Zuschauern, Flutlicht und gegnerischem Trainer. **Zimmer** schaltet zurück auf Mixed Reality.
@@ -54,6 +54,7 @@ Gegner-KI: hält mittleren Abstand (5,5 bis 3), weicht seitlich aus, nutzt Panze
 - 27.11. nachmittags: auf dem iPhone, nach UnityRuntime-Fix (3ea8730). Youssef: „funktioniert eigentlich ziemlich gut“.
 - 27.11. abends: Gesten und Musik (48c24a3), Gesten reagierten schlecht, robuster gemacht (ef35ce9), aufgespielt, Test offen.
 
+- 28.11. mittags: Fassung 5: Sprachbefehle und Kopfgesten statt nur Hand (Messung: Hand nur in der Hälfte der Bilder, 3 Gesten in 9 min), fairerer Gegner, Echse stellt sich selbst, Ausholen, Vorstoß, Sprung beim Ausweichen, weiche Übergänge der Animationen, Stadion größer (Maßstab 0,75, du stehst bei 6,8), Zimmer-Arena 0,24. Siehe [[Gesten]].
 - 28.11.: Fassung 4 (c801c06 bis 0f2dc13): flüssigere Bewegung (Beschleunigen, Neigen, Hit-Stop, Weißblitz), leuchtende Kräfte (Aufladen, Kern und Lichthof, Druckwellen, Funken), Anime-Kampfmusik (CC0), Stadion-Modus mit Publikum und Gegner-Trainer. Am PC gerendert und geprüft, auf dem iPhone offen (Bildrate unbekannt).
 
 ## Ideen
