@@ -4,7 +4,7 @@ namespace CardboardXR.Demos.Duell
 {
     // Effekte des Elementduells: Felsbrocken als Netz aus Code, Feuer aus den Flipbooks (Fx/, 4x4 Bilder),
     // Staub, Funken, Licht. Alles in Metern in der Welt.
-    public static class DuellFx
+    public static partial class DuellFx
     {
         public static Material Fels, FelsGlas, Leuchten, Flaeche, Flamme, FlammeHell, Rauch, Glut, Punkt, Spur, Ring, Glanz, Funkenbild, Ausbruch, Brandfleck, Holo;
         static MaterialPropertyBlock s_Block;

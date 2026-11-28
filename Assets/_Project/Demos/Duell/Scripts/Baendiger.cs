@@ -24,6 +24,9 @@ namespace CardboardXR.Demos.Duell
         bool m_Haelt;
 
         public Transform Ziel { get; set; }          // wohin er schaut (Kopf des Spielers)
+        public float? FesteGier { get; set; }        // im Netz: Blickrichtung des echten Spielers
+        public Element Element { get; private set; }
+        public float MaxTempo = 1.4f, Glaettung = 0.45f;   // im Netz schneller und direkter
         public bool Besiegt { get; private set; }
         public Vector3 Kernpunkt => m_Brust != null ? m_Brust.position : transform.position + Vector3.up * 1.3f;
         public Vector3 Faustpunkt(bool rechts)
@@ -148,9 +151,11 @@ namespace CardboardXR.Demos.Duell
             if (Besiegt) return;
             var (clip, loslassen) = t switch
             {
-                Technik.Feuerball => ("Zauber", 0.55f),
-                Technik.Felswurf => ("Schlag", 0.4f),
-                Technik.Erdwelle => ("Stampfen", 0.3f),
+                Technik.Funke or Technik.Kugelblitz or Technik.Blitzstrahl => ("Zauber", 0.55f),
+                Technik.Drache => ("Stoss", 0.45f),
+                Technik.Steinfaust => ("Schlag", 0.4f),
+                Technik.Feuerwelle or Technik.Stachelwelle or Technik.Donnerschlag => ("Stampfen", 0.3f),
+                Technik.Felssaeule => ("Wand", 0.6f),
                 _ => ("Wand", 0.5f),
             };
             var laenge = Spiele(clip, 0.12f, 1f);
@@ -160,10 +165,31 @@ namespace CardboardXR.Demos.Duell
                 foreach (AnimationState s in m_Anim) if (Kurz(s.name) == clip) s.speed = Mathf.Clamp(tempo, 0.4f, 2.5f);
             }
             m_AktionBis = Time.time + ansage + 0.5f;
-            m_Haelt = t == Technik.Feuerball;
+            m_Haelt = DuellRegeln.Von(t).Element != Element.Erde && DuellRegeln.Von(t).Art == Art.Geschoss;
         }
 
         public void Schlagen() { m_Haelt = false; }
+
+        // Färbt Anzug und Randlicht in der Farbe des Elements und die Hand passend zum Element.
+        public void SetzeElement(Element e)
+        {
+            Element = e;
+            var f = DuellRegeln.Farbe(e);
+            var anzug = e switch
+            {
+                Element.Feuer => new Color(0.78f, 0.12f, 0.08f),
+                Element.Erde => new Color(0.42f, 0.3f, 0.16f),
+                _ => new Color(0.12f, 0.22f, 0.6f),
+            };
+            foreach (var r in m_Renderer)
+            {
+                r.GetPropertyBlock(m_Block);
+                m_Block.SetColor("_RimColor", new Color(f.r, f.g, f.b, 0.6f));
+                if (r.name.Contains("Oberteil")) m_Block.SetColor("_BaseColor", anzug);
+                r.SetPropertyBlock(m_Block);
+            }
+            if (m_HandLicht != null) m_HandLicht.color = f;
+        }
 
         public void Wand() { Spiele("Wand", 0.1f, 1.3f); m_AktionBis = Time.time + 0.7f; }
 
@@ -205,11 +231,12 @@ namespace CardboardXR.Demos.Duell
 
             // weich zum Ziel gleiten; in der Rolle schneller
             var rollt = t < m_RolleBis;
-            transform.position = Vector3.SmoothDamp(transform.position, m_Ziel, ref m_Geschw, rollt ? 0.22f : 0.45f, rollt ? 6f : 1.4f);
+            transform.position = Vector3.SmoothDamp(transform.position, m_Ziel, ref m_Geschw, rollt ? 0.22f : Glaettung, rollt ? 6f : MaxTempo);
 
             // zum Spieler drehen, in der Rolle in Rollrichtung
             Vector3 zu;
             if (rollt && m_RolleRichtung.sqrMagnitude > 1e-4f) zu = m_RolleRichtung;
+            else if (FesteGier.HasValue) zu = Quaternion.Euler(0f, FesteGier.Value, 0f) * Vector3.forward;
             else { zu = Ziel != null ? Ziel.position - transform.position : transform.forward; zu.y = 0f; }
             if (zu.sqrMagnitude > 1e-4f && !Besiegt)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(zu), 1f - Mathf.Exp(-(rollt ? 14f : 7f) * dt));

@@ -7,7 +7,7 @@ namespace CardboardXR.Demos.Duell
     public static class DuellKlang
     {
         const int k_Rate = 44100;
-        public static AudioClip Zuenden, Fauchen, Grollen, Krachen, Einschlag, Treffer, Sieg;
+        public static AudioClip Zuenden, Fauchen, Grollen, Krachen, Einschlag, Treffer, Sieg, Bruellen, Blitzknall, Donner, Menge, Jubel;
         public static float StilleBis;   // bis dahin zählt kein Knall im Mikrofon
 
         public static void Erzeugen()
@@ -20,6 +20,62 @@ namespace CardboardXR.Demos.Duell
             Einschlag = Schichten("Einschlag", 0.55f, 95f, 0.7f, 0.12f, 22);
             Treffer = Tief("Treffer", 0.25f, 110f, 0.9f);
             Sieg = Klingeln("Sieg");
+            Bruellen = Gebruell("Bruellen");
+            Blitzknall = Rauschen("Blitzknall", 0.35f, 0.001f, 9f, 0.9f, 0.7f, 31);
+            Donner = Gewitter("Donner");
+            Menge = Rauschen("Menge", 4f, 0.5f, 0.0001f, 0.03f, 0.35f, 41);
+            Jubel = Rauschen("Jubel", 1.6f, 0.25f, 2f, 0.06f, 0.6f, 42);
+        }
+
+        // Tiefes Grollen mit wanderndem Ton, wie das Brüllen eines Drachen.
+        static AudioClip Gebruell(string name)
+        {
+            const float sekunden = 1.1f;
+            var n = (int)(k_Rate * sekunden);
+            var a = new float[n];
+            var r = new System.Random(51);
+            float tief = 0f, phase = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)n;
+                var hz = Mathf.Lerp(70f, 120f, Mathf.Sin(t * Mathf.PI)) * (1f + 0.15f * Mathf.Sin(i / (float)k_Rate * 40f));
+                phase += 2f * Mathf.PI * hz / k_Rate;
+                tief += ((float)(r.NextDouble() * 2.0 - 1.0) - tief) * 0.06f;
+                var saege = (phase / (2f * Mathf.PI)) % 1f * 2f - 1f;
+                var huelle = Mathf.Sin(t * Mathf.PI) * Mathf.Min(1f, t * 8f);
+                a[i] = (saege * 0.35f + tief * 2.5f) * huelle * 0.8f;
+            }
+            return Clip(name, a);
+        }
+
+        // Donner: ein heller Knall, dann langes rollendes Grollen.
+        static AudioClip Gewitter(string name)
+        {
+            const float sekunden = 2.2f;
+            var n = (int)(k_Rate * sekunden);
+            var a = new float[n];
+            var r = new System.Random(61);
+            float tief = 0f, sehrTief = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)k_Rate;
+                var x = (float)(r.NextDouble() * 2.0 - 1.0);
+                tief += (x - tief) * 0.05f;
+                sehrTief += (tief - sehrTief) * 0.05f;
+                var knall = x * Mathf.Exp(-t / 0.02f);
+                var rollen = sehrTief * 14f * Mathf.Exp(-t / 0.8f) * (0.6f + 0.4f * Mathf.Sin(t * 7f));
+                a[i] = (knall * 0.9f + rollen) * 0.9f;
+            }
+            return Clip(name, a);
+        }
+
+        // Läuft in Schleife (Zuschauermenge), sperrt das Mikrofon nicht: dumpf und leise genug.
+        public static AudioSource Schleife(AudioClip clip, Transform an, float lautstaerke)
+        {
+            var q = an.gameObject.AddComponent<AudioSource>();
+            q.clip = clip; q.loop = true; q.volume = lautstaerke; q.spatialBlend = 0f;
+            q.Play();
+            return q;
         }
 
         public static void Spielen(AudioClip clip, Vector3 pos, float lautstaerke = 1f, bool sperrt = true)

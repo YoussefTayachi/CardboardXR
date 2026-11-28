@@ -7,19 +7,56 @@ namespace CardboardXR.Demos.Duell.Tests
     public class DuellRegelnTests
     {
         [Test]
-        public void FelsSchlaegtKleinesFeuer()
+        public void JedesElementHatVierEigeneTechniken()
         {
-            Assert.IsTrue(DuellRegeln.UeberlebtBegegnung(Technik.Steinfaust, Technik.Feuerball));
-            Assert.IsFalse(DuellRegeln.UeberlebtBegegnung(Technik.Feuerball, Technik.Steinfaust));
+            foreach (Element e in System.Enum.GetValues(typeof(Element)))
+            {
+                var t = DuellRegeln.Techniken(e);
+                Assert.AreEqual(4, t.Length);
+                foreach (var x in t) Assert.AreEqual(e, DuellRegeln.Von(x).Element, x.ToString());
+                Assert.AreEqual(Art.Schild, DuellRegeln.Von(DuellRegeln.Schild(e)).Art);
+            }
         }
 
         [Test]
-        public void GrossesFeuerUndFelsZerstoerenSich()
+        public void BewegungWirdZurTechnikDesElements()
         {
-            Assert.IsFalse(DuellRegeln.UeberlebtBegegnung(Technik.Flammenwurf, Technik.Felswurf));
-            Assert.IsFalse(DuellRegeln.UeberlebtBegegnung(Technik.Felswurf, Technik.Flammenwurf));
-            Assert.IsTrue(DuellRegeln.UeberlebtBegegnung(Technik.Flammenwurf, Technik.Feuerball));
-            Assert.IsFalse(DuellRegeln.UeberlebtBegegnung(Technik.Funke, Technik.Feuerball));
+            Assert.AreEqual(Technik.Funke, DuellRegeln.Zuordnung(Element.Feuer, Signal.Schnipsen));
+            Assert.AreEqual(Technik.Drache, DuellRegeln.Zuordnung(Element.Feuer, Signal.Doppelschnipsen));
+            Assert.AreEqual(Technik.Drache, DuellRegeln.Zuordnung(Element.Feuer, Signal.Stoss));
+            Assert.AreEqual(Technik.Steinfaust, DuellRegeln.Zuordnung(Element.Erde, Signal.Faustschlag));
+            Assert.AreEqual(Technik.Felssaeule, DuellRegeln.Zuordnung(Element.Erde, Signal.HandHoch));
+            Assert.AreEqual(Technik.Blitzstrahl, DuellRegeln.Zuordnung(Element.Blitz, Signal.Zeigen));
+            Assert.AreEqual(Technik.Donnerschlag, DuellRegeln.Zuordnung(Element.Blitz, Signal.Stampfen));
+            Assert.AreEqual(Technik.Blitzschild, DuellRegeln.Zuordnung(Element.Blitz, Signal.OffeneHand));
+            // fremde Bewegungen lösen nichts aus: Erde kann nicht schnipsen, Feuer nicht zeigen
+            Assert.IsNull(DuellRegeln.Zuordnung(Element.Erde, Signal.Schnipsen));
+            Assert.IsNull(DuellRegeln.Zuordnung(Element.Feuer, Signal.Zeigen));
+        }
+
+        [Test]
+        public void StarkesGeschossGewinntDieBegegnung()
+        {
+            Assert.IsTrue(DuellRegeln.UeberlebtBegegnung(Technik.Drache, Technik.Funke));
+            Assert.IsFalse(DuellRegeln.UeberlebtBegegnung(Technik.Funke, Technik.Drache));
+            Assert.IsFalse(DuellRegeln.UeberlebtBegegnung(Technik.Funke, Technik.Steinfaust));
+            Assert.IsTrue(DuellRegeln.UeberlebtBegegnung(Technik.Blitzstrahl, Technik.Funke));
+        }
+
+        [Test]
+        public void EinschlagTrifftNurImKreis()
+        {
+            var mitte = new Vector3(2f, 0f, 3f);
+            Assert.IsTrue(DuellRegeln.ImKreis(new Vector3(2.3f, 0f, 3.2f), mitte, 0.6f));
+            Assert.IsFalse(DuellRegeln.ImKreis(new Vector3(3f, 0f, 3f), mitte, 0.6f));
+        }
+
+        [Test]
+        public void GegenueberStehtGespiegelt()
+        {
+            var p = new Vector3(1f, 1.6f, -2.5f);
+            Assert.AreEqual(new Vector3(-1f, 1.6f, 2.5f), DuellRegeln.Gespiegelt(p));
+            Assert.AreEqual(p, DuellRegeln.Gespiegelt(DuellRegeln.Gespiegelt(p)));
         }
 
         [Test]
@@ -46,10 +83,10 @@ namespace CardboardXR.Demos.Duell.Tests
         public void KraftUndSchaden()
         {
             Assert.AreEqual(DuellRegeln.k_KraftMax, DuellRegeln.Auffuellen(95f, 1f));
-            Assert.IsFalse(DuellRegeln.Bezahlbar(10f, Technik.Funke));
-            Assert.IsTrue(DuellRegeln.Bezahlbar(30f, Technik.Flammenwurf));
-            Assert.AreEqual(20, DuellRegeln.Schaden(Technik.Flammenwurf, 1f, 0.5f));
-            Assert.AreEqual(30, DuellRegeln.Schaden(Technik.Flammenwurf, 1f, 0.05f));
+            Assert.IsFalse(DuellRegeln.Bezahlbar(9f, Technik.Funke));
+            Assert.IsTrue(DuellRegeln.Bezahlbar(30f, Technik.Drache));
+            Assert.AreEqual(22, DuellRegeln.Schaden(Technik.Drache, 1f, 0.5f));
+            Assert.AreEqual(33, DuellRegeln.Schaden(Technik.Drache, 1f, 0.05f));
             Assert.AreEqual(1, DuellRegeln.Duellsieger(2, 1));
             Assert.AreEqual(0, DuellRegeln.Duellsieger(1, 1));
         }
@@ -149,6 +186,18 @@ namespace CardboardXR.Demos.Duell.Tests
             // langsam ist kein Stoß
             var langsam = new List<(float, Vector3)> { (0f, Vector3.zero), (0.3f, new Vector3(0f, 0f, 0.12f)) };
             Assert.IsFalse(DuellGesten.IstStossNachVorn(langsam, Vector3.forward, out _, out _));
+        }
+
+        [Test]
+        public void HandHochReissen()
+        {
+            var weg = new List<(float, Vector3)>();
+            for (var i = 0; i <= 8; i++) weg.Add((i * 0.03f, new Vector3(0f, i * 0.025f, 0f)));
+            Assert.IsTrue(DuellGesten.IstHandHoch(weg, out var hoch));
+            Assert.That(hoch, Is.EqualTo(0.2f).Within(0.001f));
+            var vorn = new List<(float, Vector3)>();
+            for (var i = 0; i <= 8; i++) vorn.Add((i * 0.03f, new Vector3(0f, 0f, i * 0.025f)));
+            Assert.IsFalse(DuellGesten.IstHandHoch(vorn, out _));
         }
 
         [Test]

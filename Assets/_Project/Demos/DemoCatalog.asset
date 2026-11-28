@@ -111,3 +111,16 @@ MonoBehaviour:
       Hands: 2
       ScanSurfaces: 0
       KeepPlacedObjects: 0
+  - Id: arena
+    Title: Elementarena
+    Description: "Volle VR: eine Arena mit Publikum. Feuer, Erde oder Blitz gegen den Computer oder einen Freund im selben WLAN. Weich mit dem K\xF6rper aus."
+    Tagline: "K\xE4mpfe vor Publikum"
+    Icon: view_in_ar
+    Tint: {r: 0.35, g: 0.55, b: 1, a: 1}
+    ScenePath: Assets/_Project/Demos/Arena/Arena.unity
+    Requirements:
+      SixDof: 2
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+      KeepPlacedObjects: 0

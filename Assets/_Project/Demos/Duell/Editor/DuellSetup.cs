@@ -21,7 +21,7 @@ namespace ProjectBootstrap
         {
             Id = "duell",
             Title = "Elementduell",
-            Description = "Feuer und Erde, eins gegen eins in deinem Zimmer. Schnipsen entzündet Feuer, Stampfen hebt Felsen, offene Hand baut eine Wand. Weich mit dem Körper aus.",
+            Description = "Feuer, Erde oder Blitz, eins gegen eins in deinem Zimmer. Jedes Element hat vier Techniken, ausgelöst mit dem Körper. Weich echt aus.",
             Tagline = "Bändige Feuer und Erde",
             Icon = "local_fire_department",
             Tint = new Color(0.95f, 0.35f, 0.10f),
@@ -98,32 +98,21 @@ namespace ProjectBootstrap
             var ankerPrefab = PrefabUtility.SaveAsPrefabAsset(anker, $"{folder}/Duell Anker.prefab");
             Object.DestroyImmediate(anker);
 
+            // Alle Materialien und die Figur in einem Asset, das auch die VR-Arena nutzt
+            var assets = ScriptableObject.CreateInstance<DuellAssets>();
+            assets.name = "Duell Assets";
+            assets.Fels = fels; assets.FelsGlas = felsGlas; assets.Leuchten = leuchten; assets.Flaeche = flaeche;
+            assets.Flamme = flamme; assets.FlammeHell = flammeHell; assets.Rauch = rauch; assets.Glut = glut; assets.Punkt = punkt;
+            assets.Spur = spur; assets.Ring = ring; assets.Glanz = glanz; assets.Funkenbild = funkenbild; assets.Ausbruch = ausbruch;
+            assets.Brandfleck = brandfleck; assets.Holo = holo;
+            assets.Figur = AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/Modelle/Baendiger.fbx");
+            assets.Haut = haut; assets.Haare = haare; assets.Augen = augen; assets.Oberteil = oberteil; assets.Hose = hose; assets.Guertel = guertel;
+            var gespeichert = StereoBuilder.SaveAsset(assets, $"{folder}/Duell Assets.asset");
+
             var demo = new GameObject("Duell Demo").AddComponent<DuellDemo>();
             var so = new SerializedObject(demo);
             so.FindProperty("m_Anker").objectReferenceValue = ankerPrefab;
-            so.FindProperty("m_Fels").objectReferenceValue = fels;
-            so.FindProperty("m_FelsGlas").objectReferenceValue = felsGlas;
-            so.FindProperty("m_Spur").objectReferenceValue = spur;
-            so.FindProperty("m_Ring").objectReferenceValue = ring;
-            so.FindProperty("m_Glanz").objectReferenceValue = glanz;
-            so.FindProperty("m_Funkenbild").objectReferenceValue = funkenbild;
-            so.FindProperty("m_Ausbruch").objectReferenceValue = ausbruch;
-            so.FindProperty("m_Brandfleck").objectReferenceValue = brandfleck;
-            so.FindProperty("m_Holo").objectReferenceValue = holo;
-            so.FindProperty("m_Figur").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/Modelle/Baendiger.fbx");
-            so.FindProperty("m_Haut").objectReferenceValue = haut;
-            so.FindProperty("m_Haare").objectReferenceValue = haare;
-            so.FindProperty("m_Augen").objectReferenceValue = augen;
-            so.FindProperty("m_Oberteil").objectReferenceValue = oberteil;
-            so.FindProperty("m_Hose").objectReferenceValue = hose;
-            so.FindProperty("m_Guertel").objectReferenceValue = guertel;
-            so.FindProperty("m_Leuchten").objectReferenceValue = leuchten;
-            so.FindProperty("m_Flaeche").objectReferenceValue = flaeche;
-            so.FindProperty("m_Flamme").objectReferenceValue = flamme;
-            so.FindProperty("m_FlammeHell").objectReferenceValue = flammeHell;
-            so.FindProperty("m_Rauch").objectReferenceValue = rauch;
-            so.FindProperty("m_Glut").objectReferenceValue = glut;
-            so.FindProperty("m_Punkt").objectReferenceValue = punkt;
+            so.FindProperty("m_Assets").objectReferenceValue = gespeichert;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // In VR (ohne Kamerabild) ein dunkler Boden mit Raster für Raum und Maßstab.

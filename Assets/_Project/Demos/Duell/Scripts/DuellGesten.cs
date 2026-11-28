@@ -136,5 +136,38 @@ namespace CardboardXR.Demos.Duell
             }
             return reicht;
         }
+
+        // Zeigehand: Zeigefinger gestreckt, mindestens zwei andere eingerollt.
+        public static bool IstZeigehand(Vector3[] j)
+        {
+            var zeige = Streckung(j, 5, 8);
+            if (zeige < 1.45f) return false;
+            var n = 0;
+            var mittel = Streckung(j, 9, 12);
+            if (mittel < 1.45f) n++;
+            if (Streckung(j, 13, 16) < 1.45f) n++;
+            if (Streckung(j, 17, 20) < 1.5f) n++;
+            return n >= 2 && zeige > mittel + 0.2f;
+        }
+
+        // Hand schnell nach oben gerissen (Felssäule): mindestens 15 cm in 0,35 s, ab 0,8 m/s, vor allem nach oben.
+        public static bool IstHandHoch(IReadOnlyList<(float zeit, Vector3 pos)> verlauf, out float weg)
+        {
+            weg = 0f;
+            if (verlauf.Count < 2) return false;
+            var jetzt = verlauf[verlauf.Count - 1];
+            var start = jetzt;
+            for (var i = verlauf.Count - 2; i >= 0; i--)
+            {
+                if (jetzt.zeit - verlauf[i].zeit > k_StossFenster) break;
+                start = verlauf[i];
+            }
+            var dauer = jetzt.zeit - start.zeit;
+            if (dauer < 0.04f) return false;
+            var d = jetzt.pos - start.pos;
+            weg = d.y;
+            var waagrecht = new Vector2(d.x, d.z).magnitude;
+            return d.y >= 0.15f && d.y / dauer >= 0.8f && d.y >= waagrecht * 1.2f;
+        }
     }
 }
