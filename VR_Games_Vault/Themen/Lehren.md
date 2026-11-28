@@ -60,3 +60,6 @@ tags: [vrgames/thema]
 - Nebel-Varianten werden gestrippt, wenn die Szene keinen Nebel hat: Nebel in der Szene einschalten.
 - Erster Prüflauf nach einem frischen Bau hing einmal nach dem Laden, zweiter lief durch (vermutlich Shader-Cache).
 - Demo-Szenen entstehen beim Bau nur, wenn sie fehlen (`DemoScenes.EnsureScene`). Neue Felder in `BuildScene` kommen also nie aufs Gerät, solange die Szene im Repo liegt. Neue Figuren darum über `Resources/` laden.
+- Handgesten im Weltraum messen ist falsch: geht oder dreht der Spieler mit dem Handy, wandert die Hand in der Welt mit und gilt als Wischen. Im Kopfraum messen (`Head.InverseTransformPoint`). Und wer eine Fackel hält, bewegt beim Drücken die Hand: mit Fackel kein Handwischen.
+- Kopfneigen ab 14 Grad löst beim normalen Spielen dauernd aus (Log: 4 mal in 45 s mit 15 bis 18 Grad). 22 Grad und 110 Grad/s sind der neue Versuch.
+- NSLog aus Plugins landet nicht in session.log. Was man im Log sehen will, in Unity mit Debug.Log schreiben.
