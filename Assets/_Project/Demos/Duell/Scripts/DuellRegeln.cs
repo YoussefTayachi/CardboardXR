@@ -56,17 +56,17 @@ namespace CardboardXR.Demos.Duell
 
         public static Werte Von(Technik t) => t switch
         {
-            Technik.Funke => new Werte(t, Element.Feuer, Art.Geschoss, 10f, 8, 12f, 0.13f),
-            Technik.Drache => new Werte(t, Element.Feuer, Art.Geschoss, 30f, 22, 7.5f, 0.35f),
-            Technik.Feuerwelle => new Werte(t, Element.Feuer, Art.Welle, 26f, 16, 6f, 0.3f),
+            Technik.Funke => new Werte(t, Element.Feuer, Art.Geschoss, 10f, 8, 9f, 0.13f),
+            Technik.Drache => new Werte(t, Element.Feuer, Art.Geschoss, 30f, 22, 5.8f, 0.35f),
+            Technik.Feuerwelle => new Werte(t, Element.Feuer, Art.Welle, 26f, 16, 4.6f, 0.3f),
             Technik.Flammenschild => new Werte(t, Element.Feuer, Art.Schild, 25f, 0, 0f, 0f),
-            Technik.Steinfaust => new Werte(t, Element.Erde, Art.Geschoss, 18f, 14, 11f, 0.18f),
-            Technik.Stachelwelle => new Werte(t, Element.Erde, Art.Welle, 28f, 18, 5.5f, 0.25f),
-            Technik.Felssaeule => new Werte(t, Element.Erde, Art.Einschlag, 30f, 22, 0.9f, 0.6f),
+            Technik.Steinfaust => new Werte(t, Element.Erde, Art.Geschoss, 18f, 14, 8.5f, 0.18f),
+            Technik.Stachelwelle => new Werte(t, Element.Erde, Art.Welle, 28f, 18, 4.3f, 0.25f),
+            Technik.Felssaeule => new Werte(t, Element.Erde, Art.Einschlag, 30f, 22, 1.1f, 0.6f),
             Technik.Steinwand => new Werte(t, Element.Erde, Art.Schild, 25f, 0, 0f, 0f),
-            Technik.Blitzstrahl => new Werte(t, Element.Blitz, Art.Geschoss, 15f, 10, 30f, 0.12f),
-            Technik.Kugelblitz => new Werte(t, Element.Blitz, Art.Geschoss, 22f, 16, 6.5f, 0.22f),
-            Technik.Donnerschlag => new Werte(t, Element.Blitz, Art.Einschlag, 32f, 24, 0.8f, 0.65f),
+            Technik.Blitzstrahl => new Werte(t, Element.Blitz, Art.Geschoss, 15f, 10, 22f, 0.12f),
+            Technik.Kugelblitz => new Werte(t, Element.Blitz, Art.Geschoss, 22f, 16, 5f, 0.22f),
+            Technik.Donnerschlag => new Werte(t, Element.Blitz, Art.Einschlag, 32f, 24, 1f, 0.65f),
             Technik.Blitzschild => new Werte(t, Element.Blitz, Art.Schild, 25f, 0, 0f, 0f),
             _ => new Werte(t, Element.Feuer, Art.Geschoss, 0f, 0, 0f, 0f),
         };
@@ -130,6 +130,10 @@ namespace CardboardXR.Demos.Duell
             Technik.Blitzschild => "Blitzschild",
             _ => t.ToString(),
         };
+
+        // Große Techniken bekommen einen Moment Zeitlupe und eine große Druckwelle beim Wirken.
+        public static bool IstGross(Technik t) => t is Technik.Drache or Technik.Feuerwelle or Technik.Stachelwelle
+            or Technik.Felssaeule or Technik.Kugelblitz or Technik.Donnerschlag;
 
         public static string Name(Element e) => e switch { Element.Feuer => "Feuer", Element.Erde => "Erde", _ => "Blitz" };
 

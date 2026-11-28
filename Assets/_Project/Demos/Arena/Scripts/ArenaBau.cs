@@ -73,6 +73,8 @@ namespace CardboardXR.Demos.Arena
             var hr = himmel.GetComponent<Renderer>(); hr.sharedMaterial = Himmel;
             hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; hr.receiveShadows = false;
 
+            Schmuck();
+
             // Hologramm-Anzeigetafel über den Rängen gegenüber
             m_Tafel = new GameObject("Tafel").AddComponent<TextMeshPro>();
             m_Tafel.transform.SetParent(transform, false);
@@ -88,6 +90,118 @@ namespace CardboardXR.Demos.Arena
             var hint = DuellFx.Flaechenteil(PrimitiveType.Quad, m_Tafel.transform, new Vector3(0f, 0f, 0.05f), new Vector3(10f, 2.6f, 1f), new Color(0.1f, 0.4f, 0.6f, 0.25f), DuellFx.Holo);
             hint.name = "Tafelgrund";
             Debug.Log($"[Arena] Arena gebaut, {m_Menge.Count} Zuschauer, {posen.Count} Posen");
+        }
+
+        // Was die Arena lebendig macht: Runenkreise im Boden, vier große Feuerschalen, Glut in der Luft,
+        // ein Mond mit Lichthof.
+        void Schmuck()
+        {
+            // Runenkreise: zwei leuchtende Ringe, die sich langsam gegeneinander drehen
+            foreach (var (radius, farbe, tempo) in new[] { (3.4f, new Color(0.35f, 0.8f, 1f, 0.55f), 6f), (6.2f, new Color(1f, 0.55f, 0.2f, 0.45f), -4f) })
+            {
+                var ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(ring.GetComponent<Collider>());
+                ring.name = "Runenkreis";
+                ring.transform.SetParent(transform, false);
+                ring.transform.localPosition = new Vector3(0f, 0.004f, 0f);
+                ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                ring.transform.localScale = Vector3.one * radius * 2.3f;
+                var r = ring.GetComponent<Renderer>(); r.sharedMaterial = DuellFx.Ring; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                DuellFx.Faerben(r, farbe);
+                ring.AddComponent<Drehen>().Tempo = tempo;
+            }
+
+            // Feuerschalen in den vier Diagonalen
+            for (var i = 0; i < 4; i++)
+            {
+                var w = (i * 90f + 45f) * Mathf.Deg2Rad;
+                var p = new Vector3(Mathf.Sin(w), 0f, Mathf.Cos(w)) * (k_Kampfradius - 0.6f);
+                var sockel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(sockel.GetComponent<Collider>());
+                sockel.transform.SetParent(transform, false);
+                sockel.transform.localPosition = p + Vector3.up * 0.45f;
+                sockel.transform.localScale = new Vector3(0.35f, 0.45f, 0.35f);
+                sockel.GetComponent<Renderer>().sharedMaterial = Stein;
+                var schale = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(schale.GetComponent<Collider>());
+                schale.transform.SetParent(transform, false);
+                schale.transform.localPosition = p + Vector3.up * 0.95f;
+                schale.transform.localScale = new Vector3(0.8f, 0.08f, 0.8f);
+                var sr = schale.GetComponent<Renderer>(); sr.sharedMaterial = Stein; DuellFx.Faerben(sr, new Color(0.35f, 0.3f, 0.28f));
+                var feuer = new GameObject("Feuerschale").transform;
+                feuer.SetParent(transform, false);
+                feuer.localPosition = p + Vector3.up * 1.25f;
+                DuellFx.Feuerkugel(feuer, 0.6f);
+                var l = feuer.GetComponentInChildren<Light>();
+                if (l != null) { l.range = 7f; l.intensity = 2.6f; }
+            }
+
+            // Glut, die langsam durch die ganze Arena treibt
+            var glut = new GameObject("Glut in der Luft").AddComponent<ParticleSystem>();
+            glut.transform.SetParent(transform, false);
+            glut.transform.localPosition = Vector3.up * 1.5f;
+            glut.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = glut.main;
+            m.loop = true; m.playOnAwake = false; m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(5f, 9f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.25f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.05f);
+            m.startColor = new Color(1f, 0.6f, 0.25f, 0.8f);
+            m.gravityModifier = -0.01f; m.maxParticles = 140;
+            var em = glut.emission; em.rateOverTime = 18f;
+            var sh = glut.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(k_Kampfradius * 2f, 2.5f, k_Kampfradius * 2f);
+            var no = glut.noise; no.enabled = true; no.strength = 0.25f; no.frequency = 0.3f;
+            var col = glut.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            var gr = glut.GetComponent<ParticleSystemRenderer>(); gr.sharedMaterial = DuellFx.Glanz != null ? DuellFx.Glanz : DuellFx.Punkt;
+            gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            glut.Play();
+
+            // Mond mit Lichthof, hoch über den gegenüberliegenden Rängen
+            var mond = new GameObject("Mond").transform;
+            mond.SetParent(transform, false);
+            mond.localPosition = new Vector3(-18f, 34f, 55f);
+            var scheibe = DuellFx.Flaechenteil(PrimitiveType.Sphere, mond, Vector3.zero, Vector3.one * 7f, new Color(0.92f, 0.94f, 1f), DuellFx.Leuchten);
+            scheibe.name = "Mondscheibe";
+            DuellFx.Hof(mond, 30f, new Color(0.55f, 0.65f, 1f, 0.35f));
+        }
+
+        // Feuerwerk über der Arena: mehrere Sternbursts in der Farbe des Siegers.
+        public void Feuerwerk(Color farbe)
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                var go = new GameObject("Feuerwerk");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(Random.Range(-9f, 9f), Random.Range(9f, 15f), Random.Range(-4f, 14f));
+                var ps = go.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var m = ps.main;
+                m.loop = false; m.playOnAwake = false; m.duration = 0.1f; m.startDelay = i * 0.25f;
+                m.startLifetime = new ParticleSystem.MinMaxCurve(1f, 1.6f);
+                m.startSpeed = new ParticleSystem.MinMaxCurve(5f, 8f);
+                m.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.3f);
+                var c = Color.Lerp(farbe, Color.white, Random.Range(0f, 0.4f));
+                m.startColor = c; m.gravityModifier = 0.5f; m.simulationSpace = ParticleSystemSimulationSpace.World;
+                var em = ps.emission; em.rateOverTime = 0f; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 80) });
+                var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.2f;
+                var lim = ps.limitVelocityOverLifetime; lim.enabled = true; lim.dampen = 0.08f; lim.limit = 2f;
+                var col = ps.colorOverLifetime; col.enabled = true;
+                var g = new Gradient();
+                g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(c, 0.3f), new GradientColorKey(c, 1f) },
+                    new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+                col.color = g;
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                r.sharedMaterial = DuellFx.Funkenbild != null ? DuellFx.Funkenbild : DuellFx.Punkt;
+                r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.08f; r.lengthScale = 1f;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ps.Play();
+                Destroy(go, 3.5f);
+            }
+            DuellKlang.Spielen(DuellKlang.Donner, transform.position + Vector3.up * 12f, 0.35f, false);
         }
 
         // Ein Ring aus Steinblöcken, innen bei radius, so tief und so hoch.
@@ -271,5 +385,12 @@ namespace CardboardXR.Demos.Arena
             var t = Time.time + m_Phase;
             transform.localRotation = m_Basis * Quaternion.Euler(Mathf.Sin(t * 1.3f) * 4f, Mathf.Sin(t * 0.9f) * 6f, 0f);
         }
+    }
+
+    // Dreht langsam um die eigene Achse (Runenkreise).
+    public class Drehen : MonoBehaviour
+    {
+        public float Tempo = 5f;
+        void Update() => transform.Rotate(Vector3.forward, Tempo * Time.deltaTime, Space.Self);
     }
 }

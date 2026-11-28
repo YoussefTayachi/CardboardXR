@@ -106,6 +106,8 @@ namespace ProjectBootstrap
             assets.Spur = spur; assets.Ring = ring; assets.Glanz = glanz; assets.Funkenbild = funkenbild; assets.Ausbruch = ausbruch;
             assets.Brandfleck = brandfleck; assets.Holo = holo;
             assets.Figur = AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/Modelle/Baendiger.fbx");
+            assets.MusikArena = AssetDatabase.LoadAssetAtPath<AudioClip>($"{folder}/Musik/Kampf_Arena.mp3");
+            assets.MusikDuell = AssetDatabase.LoadAssetAtPath<AudioClip>($"{folder}/Musik/Kampf_Duell.mp3");
             assets.Haut = haut; assets.Haare = haare; assets.Augen = augen; assets.Oberteil = oberteil; assets.Hose = hose; assets.Guertel = guertel;
             var gespeichert = StereoBuilder.SaveAsset(assets, $"{folder}/Duell Assets.asset");
 
@@ -261,6 +263,18 @@ namespace ProjectBootstrap
             mi.importCameras = false;
             mi.importLights = false;
             mi.globalScale = 1f;
+        }
+
+        // Musik gestreamt und als Vorbis, damit die App klein bleibt
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.Contains("/Demos/Duell/Musik/")) return;
+            var ai = (AudioImporter)assetImporter;
+            var st = ai.defaultSampleSettings;
+            st.loadType = AudioClipLoadType.Streaming;
+            st.compressionFormat = AudioCompressionFormat.Vorbis;
+            st.quality = 0.5f;
+            ai.defaultSampleSettings = st;
         }
 
         void OnPreprocessTexture()

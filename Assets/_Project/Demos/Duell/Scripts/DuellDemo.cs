@@ -25,6 +25,9 @@ namespace CardboardXR.Demos.Duell
         string m_LetzteGeste = "";
         Renderer m_Rand;
         float m_RandBis;
+        DuellHaende m_Haende;
+        DuellRahmen m_Rahmen;
+        AudioSource m_Musik;
 
         public override void OnDemoEnter(CoreServices core)
         {
@@ -36,6 +39,8 @@ namespace CardboardXR.Demos.Duell
             m_Eingabe = gameObject.AddComponent<DuellEingabe>();
             m_Eingabe.Starten(core);
             m_Eingabe.Erkannt += OnSignal;
+            m_Haende = DuellHaende.Starten(m_Eingabe.Quelle, m_Element);
+            m_Rahmen = DuellRahmen.Bauen(core.Head, m_Eingabe.Quelle);
             m_Rand = DuellHudRand.Bauen(core.Head);
             BaueWahl();
             Debug.Log("[Duell] Bereit, Element wählen");
@@ -47,6 +52,8 @@ namespace CardboardXR.Demos.Duell
             if (core.Settings != null) core.Settings.OpenChanged -= OnEinstellungen;
             if (m_Eingabe != null) m_Eingabe.Beenden();
             if (m_Rand != null) Destroy(m_Rand.gameObject);
+            if (m_Haende != null) Destroy(m_Haende.gameObject);
+            if (m_Rahmen != null) Destroy(m_Rahmen.gameObject);
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
             DuellHud.Zeit.Zuruecksetzen();
@@ -74,6 +81,7 @@ namespace CardboardXR.Demos.Duell
         {
             m_Element = e;
             m_Gewaehlt = true;
+            if (m_Haende != null) m_Haende.SetzeElement(e);
             Debug.Log($"[Duell] Element gewählt: {e}");
             if (m_Hinweis != null) Destroy(m_Hinweis.gameObject);
             const float abstand = 1.5f;
@@ -103,6 +111,7 @@ namespace CardboardXR.Demos.Duell
             if (m_Leisten == null) m_Leisten = DuellHud.Leisten.Bauen();
             m_Spiel.Neustart(true);
             m_Eingabe.Aktiv = true;
+            if (m_Musik == null) m_Musik = DuellKlang.Musik(m_Assets.MusikDuell, transform, 0.28f);
         }
 
         // ---------- Signale ----------
@@ -182,6 +191,7 @@ namespace CardboardXR.Demos.Duell
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
             m_Spiel = null;
             m_Eingabe.Aktiv = false;
+            Blende.Aus(m_Musik); m_Musik = null;
             m_Core.Placer.RemoveAll();
             if (m_Panel != null) Destroy(m_Panel.gameObject);
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);

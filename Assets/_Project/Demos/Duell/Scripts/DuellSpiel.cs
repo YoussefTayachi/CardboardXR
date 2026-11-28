@@ -71,7 +71,8 @@ namespace CardboardXR.Demos.Duell
         public string GegnerName => ImNetz ? "Mitspieler" : "Bändiger";
         public event Action<string> Meldung;
         public event Action<int> SpielerGetroffen;
-        public event Action<bool> Treffer;   // true: der Spieler hat getroffen (für Publikum und Anzeige)
+        public event Action<bool> Treffer;
+        public event Action<bool> RundeEnde;   // true: der Spieler hat die Runde gewonnen   // true: der Spieler hat getroffen (für Publikum und Anzeige)
 
         Transform m_Kopf;
         float m_Boden;
@@ -217,9 +218,27 @@ namespace CardboardXR.Demos.Duell
                 m_Netz.Melden("W", ((int)t).ToString(), id, DuellNetz.Z(s.x), DuellNetz.Z(s.y), DuellNetz.Z(s.z),
                     DuellNetz.Z(r.x), DuellNetz.Z(r.y), DuellNetz.Z(r.z), DuellNetz.Z(z.x), DuellNetz.Z(z.z));
             }
+            Hervorheben(t, start + m_Kopf.forward * 0.5f + Vector3.up * 0.18f, true);
             Debug.Log($"[Duell] Spieler wirkt {t}, Kraft {SpielerKraft:F0}");
             if (!ImNetz) GegnerReagiert(t);
             return true;
+        }
+
+        // Macht das Wirken spürbar: Ruf mit dem Namen, bei großen Techniken kurz Zeitlupe, Wusch und
+        // eine große Druckwelle in der Farbe des Elements.
+        void Hervorheben(Technik t, Vector3 rufOrt, bool spieler)
+        {
+            var w = DuellRegeln.Von(t);
+            var farbe = DuellRegeln.Farbe(w.Element);
+            var gross = DuellRegeln.IstGross(t);
+            DuellHud.Ruf(DuellRegeln.Name(t), rufOrt, farbe, gross);
+            DuellKlang.Spielen(DuellKlang.Wusch, rufOrt, gross ? 1f : 0.6f);
+            if (gross)
+            {
+                DuellHud.Zeit.Stopp(0.16f, 0.4f);
+                var fuss = spieler ? SpielerFuss : GegnerFuss;
+                DuellFx.Druckwelle(fuss + Vector3.up * 0.03f, Vector3.up, 2.2f, new Color(farbe.r, farbe.g, farbe.b, 0.8f), 0.5f);
+            }
         }
 
         // Legt den Effekt einer Technik an, für beide Seiten gleich.
@@ -294,6 +313,7 @@ namespace CardboardXR.Demos.Duell
                     var ziel = VonGegenueber(new Vector3(DuellNetz.F(e[9]), 0f, DuellNetz.F(e[10])));
                     m_Gegner.Ausholen(t, 0.15f);
                     m_Gegner.Schlagen();
+                    Hervorheben(t, m_Gegner.transform.position + Vector3.up * 2.35f, false);
                     if (DuellRegeln.Von(t).Art == Art.Schild) m_Gegner.Wand();
                     Erzeugen("G" + e[2], t, false, start, richtung, ziel);
                     break;
@@ -471,10 +491,14 @@ namespace CardboardXR.Demos.Duell
                 var techniken = DuellRegeln.Techniken(GegnerElement);
                 m_Geplant = techniken[Random.Range(0, 3)];   // die ersten drei greifen an, der vierte ist der Schild
                 var w = DuellRegeln.Von(m_Geplant);
-                var ansage = w.Art == Art.Einschlag ? 0.35f : 0.8f;
+                var ansage = w.Art == Art.Einschlag ? 0.5f : 1f;
                 m_Holt = true;
                 m_AngriffAb = t + ansage;
                 m_Gegner.Ausholen(m_Geplant, ansage);
+                var hand = m_Gegner.Hand(true);
+                if (hand != null) DuellFx.Sammeln(hand, DuellRegeln.Farbe(GegnerElement), ansage);
+                DuellKlang.Spielen(DuellKlang.Aufladen, m_Gegner.Kernpunkt, 0.8f, false);
+                DuellHud.Ruf(DuellRegeln.Name(m_Geplant), m_Gegner.transform.position + Vector3.up * 2.35f, DuellRegeln.Farbe(GegnerElement), DuellRegeln.IstGross(m_Geplant));
                 m_GehaltenerAngriff = null;
                 m_GeplantesZiel = SpielerFuss;
                 if (w.Art == Art.Geschoss && m_Geplant != Technik.Steinfaust)
@@ -514,7 +538,8 @@ namespace CardboardXR.Demos.Duell
                 }
                 m_GehaltenerAngriff = null;
                 var tempo = Mathf.Lerp(1f, 0.72f, (m_Runde - 1) / 2f);
-                m_NaechsterAngriff = t + Random.Range(2f, 3.4f) * tempo;
+                m_NaechsterAngriff = t + Random.Range(2.6f, 4.2f) * tempo;
+                if (DuellRegeln.IstGross(m_Geplant)) DuellHud.Zeit.Stopp(0.14f, 0.45f);
             }
         }
 
@@ -836,6 +861,7 @@ namespace CardboardXR.Demos.Duell
             if (spielerGewinnt) { SiegeSpieler++; GegnerLeben = 0; m_Gegner.Falle(); DuellKlang.Spielen(DuellKlang.Sieg, m_Kopf.position, 0.8f); }
             else { SiegeGegner++; m_Gegner.Jubeln(); }
             DuellHud.Zeit.Stopp(0.9f, 0.25f);
+            RundeEnde?.Invoke(spielerGewinnt);
             // Geschosse nicht aus der Liste nehmen (es kann gerade über sie gelaufen werden), nur beenden
             foreach (var g in m_Geschosse) if (!g.Weg) { g.Weg = true; Verschwinden(g); }
             m_Einschlaege.Clear();

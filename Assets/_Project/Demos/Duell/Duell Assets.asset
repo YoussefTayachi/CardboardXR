@@ -35,3 +35,5 @@ MonoBehaviour:
   Oberteil: {fileID: 2100000, guid: 7303ae9ef8ab16340a4ab0c66ec62b68, type: 2}
   Hose: {fileID: 2100000, guid: 657df7a89bb3dec499d2a823b1610d32, type: 2}
   Guertel: {fileID: 2100000, guid: cf34889ab7c23ab46ac3453869beb117, type: 2}
+  MusikArena: {fileID: 8300000, guid: 0eca84ec54fe09b41bee1f2133c88a3f, type: 3}
+  MusikDuell: {fileID: 8300000, guid: c775676926e4b694594ac73413d3479d, type: 3}

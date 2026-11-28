@@ -35,6 +35,8 @@ namespace CardboardXR.Demos.Duell
             return h != null ? h.position + (h.position - Kernpunkt).normalized * 0.06f : Kernpunkt + transform.right * (rechts ? 0.4f : -0.4f);
         }
 
+        public Transform Hand(bool rechts) => rechts ? m_HandR : m_HandL;
+
         public static Baendiger Bauen(Transform parent, Vector3 pos)
         {
             var go = new GameObject("Baendiger");

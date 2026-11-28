@@ -7,7 +7,7 @@ namespace CardboardXR.Demos.Duell
     public static class DuellKlang
     {
         const int k_Rate = 44100;
-        public static AudioClip Zuenden, Fauchen, Grollen, Krachen, Einschlag, Treffer, Sieg, Bruellen, Blitzknall, Donner, Menge, Jubel;
+        public static AudioClip Zuenden, Fauchen, Grollen, Krachen, Einschlag, Treffer, Sieg, Bruellen, Blitzknall, Donner, Menge, Jubel, Aufladen, Wusch;
         public static float StilleBis;   // bis dahin zählt kein Knall im Mikrofon
 
         public static void Erzeugen()
@@ -25,6 +25,8 @@ namespace CardboardXR.Demos.Duell
             Donner = Gewitter("Donner");
             Menge = Rauschen("Menge", 4f, 0.5f, 0.0001f, 0.03f, 0.35f, 41);
             Jubel = Rauschen("Jubel", 1.6f, 0.25f, 2f, 0.06f, 0.6f, 42);
+            Aufladen = Steigen("Aufladen");
+            Wusch = Rauschen("Wusch", 0.45f, 0.12f, 4f, 0.35f, 0.7f, 71);
         }
 
         // Tiefes Grollen mit wanderndem Ton, wie das Brüllen eines Drachen.
@@ -48,6 +50,25 @@ namespace CardboardXR.Demos.Duell
             return Clip(name, a);
         }
 
+        // Aufladen: ein Ton, der eine Sekunde lang steigt und anschwillt, mit Flimmern.
+        static AudioClip Steigen(string name)
+        {
+            const float sekunden = 1f;
+            var n = (int)(k_Rate * sekunden);
+            var a = new float[n];
+            var r = new System.Random(81);
+            float phase = 0f, tief = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)n;
+                phase += 2f * Mathf.PI * Mathf.Lerp(110f, 520f, t * t) / k_Rate;
+                tief += ((float)(r.NextDouble() * 2.0 - 1.0) - tief) * 0.1f;
+                var flimmern = 1f + 0.3f * Mathf.Sin(i / (float)k_Rate * 2f * Mathf.PI * Mathf.Lerp(6f, 30f, t));
+                a[i] = (Mathf.Sin(phase) * 0.5f + tief * 1.5f) * t * t * flimmern * 0.8f;
+            }
+            return Clip(name, a);
+        }
+
         // Donner: ein heller Knall, dann langes rollendes Grollen.
         static AudioClip Gewitter(string name)
         {
@@ -67,6 +88,19 @@ namespace CardboardXR.Demos.Duell
                 a[i] = (knall * 0.9f + rollen) * 0.9f;
             }
             return Clip(name, a);
+        }
+
+        // Kampfmusik: läuft in Schleife, blendet weich ein und aus. Leiser als die Effekte, damit Angriffe
+        // herausstechen; das Mikrofon unterscheidet Schnipser an der Helligkeit (DuellGesten).
+        public static AudioSource Musik(AudioClip clip, Transform an, float lautstaerke)
+        {
+            if (clip == null) return null;
+            var q = an.gameObject.AddComponent<AudioSource>();
+            q.clip = clip; q.loop = true; q.volume = 0f; q.spatialBlend = 0f; q.priority = 0;
+            q.Play();
+            var b = an.gameObject.AddComponent<Blende>();
+            b.Quelle = q; b.Ziel = lautstaerke;
+            return q;
         }
 
         // Läuft in Schleife (Zuschauermenge), sperrt das Mikrofon nicht: dumpf und leise genug.
@@ -195,6 +229,29 @@ namespace CardboardXR.Demos.Duell
             var clip = AudioClip.Create(name, proben.Length, 1, k_Rate, false);
             clip.SetData(proben, 0);
             return clip;
+        }
+    }
+
+    // Blendet eine Tonquelle weich auf ihre Ziel-Lautstärke; Ziel 0 und Weg: danach entfernen.
+    public class Blende : MonoBehaviour
+    {
+        public AudioSource Quelle;
+        public float Ziel = 0.3f;
+        public bool Weg;
+
+        void Update()
+        {
+            if (Quelle == null) { Destroy(this); return; }
+            Quelle.volume = Mathf.MoveTowards(Quelle.volume, Ziel, Time.unscaledDeltaTime * 0.4f);
+            if (Weg && Quelle.volume <= 0.001f) { Destroy(Quelle); Destroy(this); }
+        }
+
+        public static void Aus(AudioSource q)
+        {
+            if (q == null) return;
+            var b = q.GetComponent<Blende>();
+            if (b == null) { b = q.gameObject.AddComponent<Blende>(); b.Quelle = q; }
+            b.Ziel = 0f; b.Weg = true;
         }
     }
 }

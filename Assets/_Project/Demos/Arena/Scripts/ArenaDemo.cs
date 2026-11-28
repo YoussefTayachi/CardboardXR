@@ -29,7 +29,9 @@ namespace CardboardXR.Demos.Arena
         Vector3 m_SpielerFuss, m_GegnerFuss;
         Renderer m_Rand;
         float m_RandBis;
-        AudioSource m_Menge;
+        AudioSource m_Menge, m_Musik;
+        DuellHaende m_Haende;
+        DuellRahmen m_Rahmen;
         Color m_Umgebung;
         UnityEngine.Rendering.AmbientMode m_UmgebungArt;
 
@@ -59,6 +61,8 @@ namespace CardboardXR.Demos.Arena
             m_Eingabe = gameObject.AddComponent<DuellEingabe>();
             m_Eingabe.Starten(core);
             m_Eingabe.Erkannt += OnSignal;
+            m_Haende = DuellHaende.Starten(m_Eingabe.Quelle, m_Element);
+            m_Rahmen = DuellRahmen.Bauen(core.Head, m_Eingabe.Quelle);
             m_Rand = DuellHudRand.Bauen(core.Head);
             m_Menge = DuellKlang.Schleife(DuellKlang.Menge, transform, 0.22f);
             m_Arena.Tafel("ELEMENTDUELL");
@@ -73,6 +77,8 @@ namespace CardboardXR.Demos.Arena
             if (m_Netz != null) m_Netz.Beenden();
             if (m_Rand != null) Destroy(m_Rand.gameObject);
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
+            if (m_Haende != null) Destroy(m_Haende.gameObject);
+            if (m_Rahmen != null) Destroy(m_Rahmen.gameObject);
             RenderSettings.ambientMode = m_UmgebungArt; RenderSettings.ambientLight = m_Umgebung;
             DuellHud.Zeit.Zuruecksetzen();
             Debug.Log("[Arena] Verlassen");
@@ -98,12 +104,14 @@ namespace CardboardXR.Demos.Arena
             M3.Button("Feuer", m, "Feuer", M3Button.Variant.Filled, new Vector2(-175f, 20f), () => WaehleElement(Duell.Element.Feuer), "local_fire_department", 160f);
             M3.Button("Erde", m, "Erde", M3Button.Variant.Filled, new Vector2(0f, 20f), () => WaehleElement(Duell.Element.Erde), "front_hand", 160f);
             M3.Button("Blitz", m, "Blitz", M3Button.Variant.Filled, new Vector2(175f, 20f), () => WaehleElement(Duell.Element.Blitz), "bolt", 160f);
-            M3.Text("Tipp", m, "Ohne Kamerabild siehst du dein Zimmer nicht: Platz schaffen!", M3Theme.Type.BodyMedium, new Vector2(0f, -70f), new Vector2(520f, 30f));
+            M3.Text("Tipp", m, "Ohne Kamerabild siehst du dein Zimmer nicht: Platz schaffen!", M3Theme.Type.BodyMedium, new Vector2(0f, -62f), new Vector2(520f, 30f));
+            M3.Text("Musik", m, "Musik: Matthew Pablo, Blackmoor Ninjas (CC-BY 3.0)", M3Theme.Type.BodyMedium, new Vector2(0f, -94f), new Vector2(520f, 26f));
         }
 
         void WaehleElement(Element e)
         {
             m_Element = e;
+            if (m_Haende != null) m_Haende.SetzeElement(e);
             var m = NeuesMenue($"{DuellRegeln.Name(e)}: gegen wen?", 300f);
             M3.Button("KI", m, "Gegen Computer", M3Button.Variant.Filled, new Vector2(0f, 60f), StarteKi, "smartphone", 360f);
             M3.Button("Erstellen", m, "Spiel im WLAN erstellen", M3Button.Variant.Tonal, new Vector2(0f, 0f), () => StarteNetz(DuellNetz.Rolle.Ersteller), "radar", 360f);
@@ -138,6 +146,13 @@ namespace CardboardXR.Demos.Arena
             m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
             m_Spiel.SpielerGetroffen += _ => m_RandBis = Time.time + 0.35f;
             m_Spiel.Treffer += ich => m_Arena.Jubeln(ich ? 1f : 0.6f);
+            m_Spiel.RundeEnde += gewonnen =>
+            {
+                m_Arena.Jubeln(1.6f);
+                m_Arena.Feuerwerk(gewonnen ? DuellRegeln.Farbe(m_Element) : DuellRegeln.Farbe(m_Spiel.GegnerElement));
+                DuellKlang.Spielen(DuellKlang.Jubel, m_Arena.transform.position + Vector3.up * 3f, 0.7f, false);
+            };
+            if (m_Musik == null) m_Musik = DuellKlang.Musik(m_Assets.MusikArena, transform, 0.3f);
             BauePanel();
             if (m_Leisten == null) m_Leisten = DuellHud.Leisten.Bauen();
             m_Spiel.Neustart(true);
@@ -156,6 +171,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
             m_Panel = null; m_Status = null; m_Meldung = null; m_Leisten = null;
             m_Eingabe.Aktiv = false;
+            Blende.Aus(m_Musik); m_Musik = null;
             DuellHud.Zeit.Zuruecksetzen();
             m_Arena.Tafel("ELEMENTDUELL");
             BaueElementwahl();

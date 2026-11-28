@@ -24,12 +24,20 @@ namespace CardboardXR.Demos.Duell
         public float MikroSpitze { get; private set; }
         public float StossSpitze { get; private set; }
 
+        // Zustand je Hand; heute eine, später zwei (IHandQuelle)
+        class HandZustand
+        {
+            public readonly Vector3[] Gelenke = new Vector3[21];
+            public readonly List<(float zeit, Vector3 pos)> Weg = new();
+            public float Zuletzt = -10f, FaustZuletzt = -10f, ZeigenSeit = -1f;
+            public bool OffenGesperrt;
+            public Vector3 Pos;
+        }
+
         CoreServices m_Core;
-        readonly Vector3[] m_Gelenke = new Vector3[21];
-        readonly List<(float zeit, Vector3 pos)> m_Handweg = new();
-        float m_HandZuletzt = -10f, m_FaustZuletzt = -10f, m_Gesperrt, m_SchnipserZuletzt = -10f, m_ZeigenSeit = -1f;
-        bool m_OffenGesperrt;
-        Vector3 m_HandPos;
+        public IHandQuelle Quelle { get; private set; }
+        readonly List<HandZustand> m_Haende = new();
+        float m_Gesperrt, m_SchnipserZuletzt = -10f;
 
         AudioClip m_Mikro;
         int m_MikroBlock, m_MikroGelesen;
@@ -48,6 +56,7 @@ namespace CardboardXR.Demos.Duell
         public void Starten(CoreServices core)
         {
             m_Core = core;
+            Quelle = new CoreHandQuelle(core.HandTracker);
             m_KopfVorher = core.Head.position;
             m_Acc = Accelerometer.current;
             if (m_Acc != null && !m_Acc.enabled) { InputSystem.EnableDevice(m_Acc); m_AccSelbstAn = true; }
@@ -68,7 +77,9 @@ namespace CardboardXR.Demos.Duell
         public Vector3 Entstehung()
         {
             var kopf = m_Core.Head;
-            return Time.time - m_HandZuletzt < 0.7f ? m_HandPos + kopf.up * 0.05f
+            HandZustand beste = null;
+            foreach (var h in m_Haende) if (Time.time - h.Zuletzt < 0.7f && (beste == null || h.Zuletzt > beste.Zuletzt)) beste = h;
+            return beste != null ? beste.Pos + kopf.up * 0.05f
                 : kopf.position + kopf.forward * 0.45f - kopf.up * 0.12f + kopf.right * 0.12f;
         }
 
@@ -102,19 +113,24 @@ namespace CardboardXR.Demos.Duell
             var knall = Mikro(t);
             var stampf = Stampfen(t, dt);
 
-            var hand = m_Core.HandTracker;
-            HandErkannt = hand != null && hand.IsTracking && !hand.IsPaused;
-            if (HandErkannt)
+            while (m_Haende.Count < Quelle.Anzahl) m_Haende.Add(new HandZustand());
+            HandErkannt = false;
+            for (var i = 0; i < m_Haende.Count; i++)
             {
-                Array.Copy(hand.Joints, m_Gelenke, m_Gelenke.Length);
-                m_HandZuletzt = t;
-                m_HandPos = DuellGesten.Handmitte(m_Gelenke);
-                m_Handweg.Add((t, m_HandPos));
-                if (DuellGesten.IstFaust(m_Gelenke)) m_FaustZuletzt = t;
+                var h = m_Haende[i];
+                if (Quelle.Sichtbar(i))
+                {
+                    HandErkannt = true;
+                    Array.Copy(Quelle.Gelenke(i), h.Gelenke, h.Gelenke.Length);
+                    h.Zuletzt = t;
+                    h.Pos = DuellGesten.Handmitte(h.Gelenke);
+                    h.Weg.Add((t, h.Pos));
+                    if (DuellGesten.IstFaust(h.Gelenke)) h.FaustZuletzt = t;
+                }
+                else if (t - h.Zuletzt > DuellGesten.k_Aussetzer) h.Weg.Clear();
+                while (h.Weg.Count > 0 && t - h.Weg[0].zeit > 0.6f) h.Weg.RemoveAt(0);
             }
-            else if (t - m_HandZuletzt > DuellGesten.k_Aussetzer) m_Handweg.Clear();
-            while (m_Handweg.Count > 0 && t - m_Handweg[0].zeit > 0.6f) m_Handweg.RemoveAt(0);
-            if (!Aktiv) { m_ZeigenSeit = -1f; return; }
+            if (!Aktiv) { foreach (var h in m_Haende) h.ZeigenSeit = -1f; return; }
 
             if (knall)
             {
@@ -123,42 +139,45 @@ namespace CardboardXR.Demos.Duell
                 Melden(doppelt ? Signal.Doppelschnipsen : Signal.Schnipsen, Entstehung(), "Mikrofon", true);
             }
             if (stampf && t >= m_Gesperrt) Melden(Signal.Stampfen, Entstehung(), "Beschleunigung", false);
-            if (!HandErkannt) { m_ZeigenSeit = -1f; return; }
+            for (var i = 0; i < m_Haende.Count; i++)
+                if (Quelle.Sichtbar(i)) Handgesten(m_Haende[i], i, t);
+        }
 
-            if (t >= m_Gesperrt && DuellGesten.IstStossNachVorn(m_Handweg, m_Core.Head.forward, out var weg, out var tempo))
+        // Gesten einer Hand: Stoß oder Faustschlag, Hand hoch, offene Hand, Zeigen.
+        void Handgesten(HandZustand h, int nr, float t)
+        {
+            if (t >= m_Gesperrt && DuellGesten.IstStossNachVorn(h.Weg, m_Core.Head.forward, out var weg, out var tempo))
             {
-                var faust = t - m_FaustZuletzt <= k_FaustVorher;
-                Melden(faust ? Signal.Faustschlag : Signal.Stoss, m_HandPos, $"{weg:F2} m, {tempo:F1} m/s", false);
-                m_Handweg.Clear();
+                var faust = t - h.FaustZuletzt <= k_FaustVorher;
+                Melden(faust ? Signal.Faustschlag : Signal.Stoss, h.Pos, $"Hand {nr}, {weg:F2} m, {tempo:F1} m/s", false);
+                h.Weg.Clear();
                 return;
             }
-            if (t >= m_Gesperrt && DuellGesten.IstHandHoch(m_Handweg, out var hoch))
+            if (t >= m_Gesperrt && DuellGesten.IstHandHoch(h.Weg, out var hoch))
             {
-                Melden(Signal.HandHoch, m_HandPos, $"{hoch:F2} m hoch", false);
-                m_Handweg.Clear();
+                Melden(Signal.HandHoch, h.Pos, $"Hand {nr}, {hoch:F2} m hoch", false);
+                h.Weg.Clear();
                 return;
             }
-
             // Offene Hand ruhig: einmal, dann erst wieder, wenn die Hand zwischendurch nicht offen war
-            var offen = DuellGesten.IstOffen(m_Gelenke);
-            if (!offen) m_OffenGesperrt = false;
-            if (offen && !m_OffenGesperrt && t >= m_Gesperrt && DuellGesten.HaeltStill(m_Handweg))
+            var offen = DuellGesten.IstOffen(h.Gelenke);
+            if (!offen) h.OffenGesperrt = false;
+            if (offen && !h.OffenGesperrt && t >= m_Gesperrt && DuellGesten.HaeltStill(h.Weg))
             {
-                m_OffenGesperrt = true;
-                Melden(Signal.OffeneHand, m_HandPos, "ruhig", false);
+                h.OffenGesperrt = true;
+                Melden(Signal.OffeneHand, h.Pos, $"Hand {nr} ruhig", false);
                 return;
             }
-
-            if (DuellGesten.IstZeigehand(m_Gelenke))
+            if (DuellGesten.IstZeigehand(h.Gelenke))
             {
-                if (m_ZeigenSeit < 0f) m_ZeigenSeit = t;
-                if (t - m_ZeigenSeit >= k_ZeigenHalten && t >= m_Gesperrt)
+                if (h.ZeigenSeit < 0f) h.ZeigenSeit = t;
+                if (t - h.ZeigenSeit >= k_ZeigenHalten && t >= m_Gesperrt)
                 {
-                    Melden(Signal.Zeigen, m_Gelenke[8], "Zeigefinger", false);
-                    m_ZeigenSeit = t + 0.6f;   // nicht gleich wieder
+                    Melden(Signal.Zeigen, h.Gelenke[8], $"Hand {nr} zeigt", false);
+                    h.ZeigenSeit = t + 0.6f;
                 }
             }
-            else m_ZeigenSeit = -1f;
+            else h.ZeigenSeit = -1f;
         }
 
         void Melden(Signal s, Vector3 wo, string wie, bool schnipser)

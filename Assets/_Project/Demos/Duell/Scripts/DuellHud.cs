@@ -65,6 +65,14 @@ namespace CardboardXR.Demos.Duell
             }
         }
 
+        // Name der Technik als Ruf, wie in einem Anime: springt groß auf, steigt, verblasst.
+        public static void Ruf(string text, Vector3 wo, Color farbe, bool gross)
+        {
+            var t = NeuerText(text.ToUpperInvariant() + "!", wo, gross ? 0.2f : 0.12f, farbe);
+            t.outlineWidth = 0.25f;
+            t.gameObject.AddComponent<Schweben>().Dauer = gross ? 1.2f : 0.9f;
+        }
+
         // ---------- Leisten ----------
 
         public class Leisten : MonoBehaviour
@@ -171,6 +179,7 @@ namespace CardboardXR.Demos.Duell
     // Text, der aufploppt, steigt, sich zum Kopf dreht und verblasst.
     public class Schweben : MonoBehaviour
     {
+        public float Dauer = 0.9f;
         float m_Ab;
         Vector3 m_Start;
         TextMeshPro m_T;
@@ -181,7 +190,7 @@ namespace CardboardXR.Demos.Duell
         void Update()
         {
             var t = Time.unscaledTime - m_Ab;
-            var a = Mathf.Clamp01(t / 0.9f);
+            var a = Mathf.Clamp01(t / Dauer);
             var pop = t < 0.12f ? 1f + 2.4f * Mathf.Pow(t / 0.12f - 1f, 3f) + 1.4f * Mathf.Pow(t / 0.12f - 1f, 2f) : 1f;
             transform.localScale = Vector3.one * Mathf.Max(0.01f, pop);
             transform.position = m_Start + Vector3.up * (0.45f * (1f - (1f - a) * (1f - a)));

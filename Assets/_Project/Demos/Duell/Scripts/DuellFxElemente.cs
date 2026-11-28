@@ -10,6 +10,31 @@ namespace CardboardXR.Demos.Duell
     {
         public static readonly Color BlitzFarbe = new(0.55f, 0.85f, 1f, 1f);
 
+        // Aufladen: Funken strömen von außen in die Hand, ein Licht wird heller. Hängt an der Hand.
+        public static void Sammeln(Transform hand, Color farbe, float dauer)
+        {
+            var go = new GameObject("Aufladen");
+            go.transform.SetParent(hand, false);
+            var ps = Neu(go.transform, "Sog", false, Funkenbild != null ? Funkenbild : Punkt);
+            var tsf = ps.textureSheetAnimation; tsf.enabled = false;
+            var m = ps.main;
+            m.duration = dauer; m.simulationSpace = ParticleSystemSimulationSpace.Local;
+            m.startLifetime = 0.35f; m.startSpeed = -1.6f;
+            m.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.05f);
+            m.startColor = farbe;
+            var em = ps.emission; em.rateOverTime = 90f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.55f;
+            var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1f;
+            ps.Play();
+            var hof = Hof(go.transform, 0.35f, new Color(farbe.r, farbe.g, farbe.b, 0.6f));
+            var sz = hof.sizeOverLifetime; sz.enabled = false;
+            go.AddComponent<Anschwellen>().Dauer = dauer;
+            var licht = new GameObject("Licht").AddComponent<Light>();
+            licht.transform.SetParent(go.transform, false);
+            licht.type = LightType.Point; licht.color = farbe; licht.range = 2.5f; licht.intensity = 0.5f; licht.shadows = LightShadows.None;
+            Object.Destroy(go, dauer + 0.1f);
+        }
+
         // ---------- Feuer ----------
 
         // Feuerdrache: ein flammender Kopf mit glühenden Augen, der in Schlangenlinien fliegt, und ein
@@ -478,6 +503,23 @@ namespace CardboardXR.Demos.Duell
             DuellFx.Faerben(Ring, new Color(Farbe.r, Farbe.g, Farbe.b, 0.9f * puls));
             Innen.localScale = Vector3.one * Mathf.Max(0.01f, Radius * 2.2f * a);
             DuellFx.Faerben(InnenR, new Color(Farbe.r, Farbe.g, Farbe.b, 0.55f * a));
+        }
+    }
+
+    // Wächst über die Dauer auf das Dreifache und macht sein Licht heller.
+    public class Anschwellen : MonoBehaviour
+    {
+        public float Dauer = 1f;
+        float m_Ab;
+        Light m_L;
+
+        void Start() { m_Ab = Time.time; m_L = GetComponentInChildren<Light>(); }
+
+        void Update()
+        {
+            var a = Mathf.Clamp01((Time.time - m_Ab) / Dauer);
+            transform.localScale = Vector3.one * (0.4f + 2.6f * a * a);
+            if (m_L != null) m_L.intensity = 0.5f + 4f * a;
         }
     }
 }

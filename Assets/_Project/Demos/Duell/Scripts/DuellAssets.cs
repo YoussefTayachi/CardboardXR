@@ -10,6 +10,7 @@ namespace CardboardXR.Demos.Duell
         public Material Glanz, Funkenbild, Ausbruch, Brandfleck, Holo;
         public GameObject Figur;
         public Material Haut, Haare, Augen, Oberteil, Hose, Guertel;
+        public AudioClip MusikArena, MusikDuell;
 
         // Setzt die statischen Verweise der Effekt-, Figuren- und Anzeigeklassen.
         public void Anwenden(Transform kopf)
