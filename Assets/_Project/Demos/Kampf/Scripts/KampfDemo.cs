@@ -60,7 +60,7 @@ namespace CardboardXR.Demos.Kampf
         // VR-Fackel (Atom Lite per Bluetooth, Gemeinsam/Fackel.cs): kurz Angriff, lang Glutsturm,
         // doppelt Ausweichen. Die LED leuchtet orange wie die Echse, rot bei Treffer, weiß beim Ausweichen.
         static readonly Color k_FackelOrange = new(1f, 0.35f, 0.05f);
-        Gemeinsam.Fackel m_Fackel;
+        bool m_Fackel;
         int m_LebenVorher = -1;
         bool m_WichVorher;
 
@@ -122,7 +122,7 @@ namespace CardboardXR.Demos.Kampf
             if (m_Arena) { m_Arena = false; core.Apply(new CoreState(true, true, true)); Boden(true); }
             if (m_EigenesOhr != null) Destroy(m_EigenesOhr);
             KampfSprache.Stoppen();
-            if (m_Fackel != null) { m_Fackel.Ereignis -= OnFackel; m_Fackel.Farbe(Color.black); m_Fackel = null; }
+            if (m_Fackel) { Gemeinsam.Fackel.Ereignis -= OnFackel; m_Fackel = false; }
             Debug.Log("[Kampf] Verlassen");
         }
 
@@ -152,10 +152,11 @@ namespace CardboardXR.Demos.Kampf
 
         void FackelAn()
         {
-            if (m_Fackel != null) return;
-            m_Fackel = Gemeinsam.Fackel.Instanz;
-            m_Fackel.Ereignis += OnFackel;
-            m_Fackel.Farbe(k_FackelOrange);
+            if (m_Fackel) return;
+            m_Fackel = true;
+            Gemeinsam.Fackel.Starten();
+            Gemeinsam.Fackel.Ereignis += OnFackel;
+            Gemeinsam.Fackel.Farbe(k_FackelOrange);
         }
 
         void OnFackel(Gemeinsam.FackelEreignis e)
@@ -173,10 +174,10 @@ namespace CardboardXR.Demos.Kampf
         // LED folgt dem Kampf: rot aufblitzen, wenn die Echse getroffen wird, weiß beim Ausweichen
         void FackelLicht()
         {
-            if (m_Fackel == null || m_Spiel == null || m_Spiel.Spieler == null) return;
+            if (!m_Fackel || m_Spiel == null || m_Spiel.Spieler == null) return;
             var s = m_Spiel.Spieler;
-            if (m_LebenVorher >= 0 && s.Leben < m_LebenVorher) m_Fackel.Blitzen(Color.red, 0.35f);
-            if (s.Weicht && !m_WichVorher) m_Fackel.Blitzen(Color.white, 0.3f);
+            if (m_LebenVorher >= 0 && s.Leben < m_LebenVorher) Gemeinsam.Fackel.Blitzen(Color.red, 0.35f);
+            if (s.Weicht && !m_WichVorher) Gemeinsam.Fackel.Blitzen(Color.white, 0.3f);
             m_LebenVorher = s.Leben;
             m_WichVorher = s.Weicht;
         }
@@ -341,7 +342,7 @@ namespace CardboardXR.Demos.Kampf
             var erkannt = hand != null && hand.IsTracking && !hand.IsPaused;
             Messen(erkannt);
             if (m_HandAnzeige != null)
-                m_HandAnzeige.text = (erkannt ? "Hand: erkannt" : "Hand: nicht im Bild") + (m_Fackel != null ? "   ·   " + Gemeinsam.Fackel.Text(m_Fackel.Status) : "");
+                m_HandAnzeige.text = (erkannt ? "Hand: erkannt" : "Hand: nicht im Bild") + (m_Fackel ? "   ·   " + Gemeinsam.Fackel.Zustand : "");
             if (!m_Spiel.Laeuft || m_Spiel.Pausiert) { m_Handweg.Clear(); m_ZeigenSeit = -1f; return; }
             if (!erkannt)
             {
