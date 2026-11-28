@@ -11,7 +11,10 @@ namespace CardboardXR.Demos.Kampf
     // Dann pinchst du auf eine Stelle in der Arena, und die Echse läuft dorthin. Angriffe kommen über
     // Gesten der Hand (KampfGesten): auf die Schildkröte zeigen ist Flammenwurf, schnell nach unten
     // kratzen ist Kratzer, schnell nach rechts oder links wischen ist Ausweichen. Das Panel links hat
-    // dieselben Aktionen als Knöpfe. Während des Kampfs läuft eigene Kampfmusik in Schleife. Wasser ist stark gegen Feuer: Weich dem Wasserstrahl aus, wenn der
+    // dieselben Aktionen als Knöpfe. Während des Kampfs läuft Kampfmusik (JRPG-Rock, CC0) in Schleife.
+    // Der Knopf Stadion schaltet das Kamerabild ab und baut ein Stadion mit Publikum um dich: du stehst
+    // im Trainerfeld, die Monster sind gut 1 m groß, gegenüber steht der gegnerische Trainer. Zimmer
+    // schaltet zurück auf die kleine Arena auf deinem Boden. Wasser ist stark gegen Feuer: Weich dem Wasserstrahl aus, wenn der
     // blaue Streifen am Boden erscheint. Der Kampf pausiert, solange das Einstellungspanel offen ist.
     // Ein verlorener Hand-Tracker bricht nichts ab: das Laufziel bleibt, bis die Echse ankommt.
     // Logs [Kampf].
@@ -33,7 +36,10 @@ namespace CardboardXR.Demos.Kampf
         float m_HandZuletzt = -10f;
         string m_LetzteGeste = "";
         TMP_Text m_HandAnzeige;
-        AudioSource m_MusikQuelle;
+        AudioSource m_MusikQuelle, m_SchleifeQuelle, m_PublikumQuelle;
+        Transform m_Anker, m_StadionAnker;
+        bool m_Arena;
+        const float k_StadionMassstab = 0.55f;
         AudioListener m_EigenesOhr;
 
         // Messwerte für das Protokoll, jede Sekunde eine Zeile, damit sich die Gesten an echte
@@ -58,6 +64,18 @@ namespace CardboardXR.Demos.Kampf
             m_Core = core;
             KampfFx.FlammeHell = m_FlammeHell; KampfFx.Flamme = m_Flamme; KampfFx.Rauch = m_Rauch;
             KampfFx.Glut = m_Glut; KampfFx.Gischt = m_Gischt; KampfFx.Punkt = m_Punkt; KampfFx.Flaeche = m_Flaeche;
+            KampfFx.Lichthof = Resources.Load<Material>("KampfRes/Lichthof");
+            KampfFx.LichthofFlaeche = Resources.Load<Material>("KampfRes/LichthofFlaeche");
+            KampfFx.Funke = Resources.Load<Material>("KampfRes/Funke");
+            KampfFx.Ring = Resources.Load<Material>("KampfRes/Ring");
+            KampfFx.Klaue = Resources.Load<Material>("KampfRes/Klaue");
+            Trainer.Vorlage = Resources.Load<GameObject>("KampfRes/Trainer");
+            Trainer.Haut = Resources.Load<Material>("KampfRes/TrainerHaut");
+            Trainer.Haare = Resources.Load<Material>("KampfRes/TrainerHaare");
+            Trainer.Augen = Resources.Load<Material>("KampfRes/TrainerAugen");
+            Trainer.Jacke = Resources.Load<Material>("KampfRes/TrainerJacke");
+            Trainer.Hose = Resources.Load<Material>("KampfRes/TrainerHose");
+            Trainer.Guertel = Resources.Load<Material>("KampfRes/TrainerGuertel");
             core.Placer.ObjectPrefab = m_ArenaAnker;
             core.Placer.Placed += OnPlatziert;
             if (core.Settings != null) core.Settings.OpenChanged += OnEinstellungen;
@@ -68,12 +86,12 @@ namespace CardboardXR.Demos.Kampf
 #if UNITY_IOS && !UNITY_EDITOR
             KampfAudioWiedergabe();
 #endif
-            if (m_Musik != null)
-            {
-                m_MusikQuelle = gameObject.AddComponent<AudioSource>();
-                m_MusikQuelle.clip = m_Musik; m_MusikQuelle.loop = true; m_MusikQuelle.volume = 0.45f;
-                m_MusikQuelle.playOnAwake = false; m_MusikQuelle.spatialBlend = 0f;
-            }
+            // Musik: kurzes Intro, dann nahtlose Schleife. Fehlt sie, die eigene Kampfmusik.
+            var intro = Resources.Load<AudioClip>("KampfRes/KampfIntro");
+            var schleife = Resources.Load<AudioClip>("KampfRes/KampfSchleife");
+            m_MusikQuelle = Quelle(intro != null ? intro : m_Musik, intro == null, 0.5f);
+            if (intro != null && schleife != null) m_SchleifeQuelle = Quelle(schleife, true, 0.5f);
+            m_PublikumQuelle = Quelle(Resources.Load<AudioClip>("KampfRes/Klang/Publikum"), true, 0.35f);
             BaueHinweis();
             Debug.Log("[Kampf] Bereit: auf den Boden schauen und pinchen, um die Arena zu setzen");
         }
@@ -84,6 +102,8 @@ namespace CardboardXR.Demos.Kampf
             core.Placer.Placed -= OnPlatziert;
             if (core.Settings != null) core.Settings.OpenChanged -= OnEinstellungen;
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
+            if (m_StadionAnker != null) Destroy(m_StadionAnker.gameObject);
+            if (m_Arena) { m_Arena = false; core.Apply(new CoreState(true, true, true)); Boden(true); }
             if (m_EigenesOhr != null) Destroy(m_EigenesOhr);
             Debug.Log("[Kampf] Verlassen");
         }
@@ -91,22 +111,100 @@ namespace CardboardXR.Demos.Kampf
         void OnEinstellungen(bool offen)
         {
             if (m_Spiel != null) m_Spiel.Pausiert = offen;
-            if (m_MusikQuelle != null && m_Spiel != null) { if (offen) m_MusikQuelle.Pause(); else m_MusikQuelle.UnPause(); }
+            if (m_Spiel == null) return;
+            foreach (var q in new[] { m_MusikQuelle, m_SchleifeQuelle, m_PublikumQuelle })
+                if (q != null) { if (offen) q.Pause(); else q.UnPause(); }
         }
 
         void OnPlatziert(GameObject platziert)
         {
             platziert.transform.localPosition = Vector3.zero;
             m_Core.Placer.ObjectPrefab = null;
-            m_Spiel = KampfSpiel.Bauen(platziert.transform, m_Echse, m_EchseMaterial, m_Schildkroete, m_SchildkroeteMaterial, m_Core.Head);
-            m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
+            m_Anker = platziert.transform;
+            SpielBauen(m_Anker, KampfRegeln.k_Massstab, false);
             var abstand = Vector3.Distance(m_Core.Head.position, platziert.transform.position);
             Debug.Log($"[Kampf] Arena gesetzt, {abstand:F1} m entfernt");
             if (m_Hinweis != null) Destroy(m_Hinweis.gameObject);
             m_Hinweis = null;
             BauePanel();
+            MusikStarten();
+        }
+
+        AudioSource Quelle(AudioClip clip, bool schleife, float laut)
+        {
+            if (clip == null) return null;
+            var q = gameObject.AddComponent<AudioSource>();
+            q.clip = clip; q.loop = schleife; q.volume = laut; q.playOnAwake = false; q.spatialBlend = 0f;
+            return q;
+        }
+
+        void MusikStarten()
+        {
+            if (m_MusikQuelle == null) return;
+            m_MusikQuelle.Stop();
+            if (m_SchleifeQuelle != null) m_SchleifeQuelle.Stop();
+            var start = AudioSettings.dspTime + 0.1;
+            m_MusikQuelle.PlayScheduled(start);
+            if (m_SchleifeQuelle != null)
+                m_SchleifeQuelle.PlayScheduled(start + (double)m_MusikQuelle.clip.samples / m_MusikQuelle.clip.frequency);
+        }
+
+        void MusikStoppen()
+        {
+            foreach (var q in new[] { m_MusikQuelle, m_SchleifeQuelle, m_PublikumQuelle })
+                if (q != null) q.Stop();
+        }
+
+        void SpielBauen(Transform anker, float massstab, bool arena)
+        {
+            if (m_Spiel != null) Destroy(m_Spiel.gameObject);
+            m_Spiel = KampfSpiel.Bauen(anker, m_Echse, m_EchseMaterial, m_Schildkroete, m_SchildkroeteMaterial, m_Core.Head, massstab, arena);
+            m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
             m_Spiel.Neustart();
-            if (m_MusikQuelle != null) m_MusikQuelle.Play();
+        }
+
+        // Zwischen Zimmer (Kamerabild, kleine Arena am Boden) und Stadion (volle VR) umschalten.
+        void Umschalten()
+        {
+            if (m_Anker == null) return;
+            m_Arena = !m_Arena;
+            if (m_Arena)
+            {
+                // Du stehst im eigenen Trainerfeld (Arena +7,6), die Arenamitte liegt vor dir am Boden.
+                var kopf = m_Core.Head;
+                var vor = Vector3.ProjectOnPlane(kopf.forward, Vector3.up);
+                if (vor.sqrMagnitude < 1e-4f) vor = Vector3.forward;
+                vor.Normalize();
+                var fuss = new Vector3(kopf.position.x, m_Anker.position.y, kopf.position.z);
+                if (m_StadionAnker == null) m_StadionAnker = new GameObject("Stadion Anker").transform;
+                m_StadionAnker.SetPositionAndRotation(fuss + vor * (7.6f * k_StadionMassstab), Quaternion.LookRotation(-vor, Vector3.up));
+                m_Core.Apply(new CoreState(true, false, true));
+                Boden(false);
+                SpielBauen(m_StadionAnker, k_StadionMassstab, true);
+                if (m_PublikumQuelle != null) m_PublikumQuelle.Play();
+                Debug.Log("[Kampf] Stadion-Modus");
+            }
+            else
+            {
+                m_Core.Apply(new CoreState(true, true, true));
+                Boden(true);
+                SpielBauen(m_Anker, KampfRegeln.k_Massstab, false);
+                if (m_PublikumQuelle != null) m_PublikumQuelle.Stop();
+                Debug.Log("[Kampf] Zimmer-Modus");
+            }
+            if (m_Panel != null) Destroy(m_Panel.gameObject);
+            BauePanel();
+        }
+
+        // Der dunkle Rasterboden der Demo-Szene (für VR ohne Kamerabild) liegt im Stadion im Weg.
+        void Boden(bool sichtbar)
+        {
+            foreach (var go in gameObject.scene.GetRootGameObjects())
+                if (go.name == "Environment")
+                {
+                    var boden = go.transform.Find("Floor");
+                    if (boden != null) boden.gameObject.SetActive(sichtbar);
+                }
         }
 
         // Nach dem Setzen: ein Pinch auf den Boden der Arena lässt die Echse dorthin laufen. Vorher
@@ -250,10 +348,12 @@ namespace CardboardXR.Demos.Kampf
                 () => m_Spiel?.Angreifen(KampfRegeln.Kratzer), "front_hand", 180f);
             M3.Button("Ausweichen", m_Panel, "Ausweichen", M3Button.Variant.Tonal, new Vector2(0f, -32f),
                 () => m_Spiel?.SpielerWeicht(), "open_with", 380f);
-            M3.Button("Neu", m_Panel, "Neue Runde", M3Button.Variant.Outlined, new Vector2(-100f, -100f),
-                () => m_Spiel?.Neustart(), "replay", 180f);
-            M3.Button("Versetzen", m_Panel, "Arena versetzen", M3Button.Variant.Outlined, new Vector2(100f, -100f),
-                Versetzen, "my_location", 180f);
+            M3.Button("Neu", m_Panel, "Neu", M3Button.Variant.Outlined, new Vector2(-132f, -100f),
+                () => { m_Spiel?.Neustart(); MusikStarten(); }, "replay", 124f);
+            M3.Button("Modus", m_Panel, m_Arena ? "Zimmer" : "Stadion", M3Button.Variant.Filled, new Vector2(0f, -100f),
+                Umschalten, m_Arena ? "view_in_ar" : "emoji_events", 124f);
+            M3.Button("Versetzen", m_Panel, "Versetzen", M3Button.Variant.Outlined, new Vector2(132f, -100f),
+                Versetzen, "my_location", 124f);
             m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -138f), new Vector2(400f, 24f));
             M3.Text("Tipp", m_Panel, "Zeigen: Flamme · Kratzen: Kratzer · Wischen: Ausweichen\nPinch auf die Arena: laufen",
                 M3Theme.Type.BodyMedium, new Vector2(0f, -168f), new Vector2(400f, 40f));
@@ -264,11 +364,13 @@ namespace CardboardXR.Demos.Kampf
         {
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
             m_Spiel = null;
+            if (m_Arena) { m_Arena = false; m_Core.Apply(new CoreState(true, true, true)); Boden(true); }
+            if (m_StadionAnker != null) Destroy(m_StadionAnker.gameObject);
             m_Core.Placer.RemoveAll();
             m_Core.Placer.ObjectPrefab = m_ArenaAnker;
             if (m_Panel != null) Destroy(m_Panel.gameObject);
             m_Panel = null; m_Status = null; m_Meldung = null; m_HandAnzeige = null;
-            if (m_MusikQuelle != null) m_MusikQuelle.Stop();
+            MusikStoppen();
             BaueHinweis();
             Debug.Log("[Kampf] Arena wird versetzt");
         }

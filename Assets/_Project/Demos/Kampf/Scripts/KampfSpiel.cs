@@ -17,20 +17,32 @@ namespace CardboardXR.Demos.Kampf
         public string Sieger { get; private set; }
         public Transform Kopf;            // die Kamera, für Balken und Zahlen, die zum Betrachter zeigen
         public event System.Action<string> Meldung;
+        public Trainer GegnerTrainer { get; private set; }
+        public Stadion Stadion { get; private set; }
+        public bool ArenaModus { get; private set; }
 
         Vector3? m_Ziel;
         float m_GegnerDenktAb;
         readonly List<(Transform t, TMP_Text text, float geboren, Color farbe)> m_Zahlen = new();
         readonly Dictionary<Kreatur, (Transform balken, Transform fuellung, Renderer fuellRenderer)> m_Balken = new();
 
-        public static KampfSpiel Bauen(Transform anker, GameObject echse, Material echseMat, GameObject schildkroete, Material schildMat, Transform kopf)
+        // Baut den Kampf unter dem Anker. massstab: Meter pro Arena-Einheit (Zimmer 0,2, Stadion größer).
+        // arenaModus: Stadion mit Publikum drumherum statt des eigenen Zimmers.
+        public static KampfSpiel Bauen(Transform anker, GameObject echse, Material echseMat, GameObject schildkroete, Material schildMat, Transform kopf,
+            float massstab, bool arenaModus)
         {
+            KampfFx.S = massstab;
+            ZurKamera.Kopf = kopf;
             var go = new GameObject("Arena");
             go.transform.SetParent(anker, false);
-            go.transform.localScale = Vector3.one * KampfRegeln.k_Massstab;
+            go.transform.localScale = Vector3.one * massstab;
             var spiel = go.AddComponent<KampfSpiel>();
             spiel.Kopf = kopf;
-            spiel.Randmarke();
+            spiel.ArenaModus = arenaModus;
+            if (arenaModus) spiel.Stadion = Stadion.Bauen(go.transform);
+            else spiel.Randmarke();
+            // Gegnerischer Trainer am Feldrand hinter der Schildkröte, 1,75 m groß (3,2 Einheiten im Stadion-Maß)
+            spiel.GegnerTrainer = Trainer.Bauen(go.transform, new Vector3(0f, 0f, -7.6f), 1.78f);
             spiel.Spieler = spiel.Figur("Feuer-Echse", echse, echseMat, 1.9f, Element.Feuer, true, new Vector3(0f, 0.12f, 0.34f), 5f);
             spiel.Gegner = spiel.Figur("Wasser-Schildkröte", schildkroete, schildMat, 1.8f, Element.Wasser, false, new Vector3(0f, 0.04f, 0.26f), 3.6f);
             spiel.Spieler.Gegner = spiel.Gegner;
@@ -67,7 +79,7 @@ namespace CardboardXR.Demos.Kampf
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
             }
-            var weltmass = groesse * KampfRegeln.k_Massstab;
+            var weltmass = groesse * KampfFx.S;
 
             var kopf = Suchen(modell.transform, "Kopf");
             var maul = new GameObject("Maul").transform;
@@ -125,6 +137,8 @@ namespace CardboardXR.Demos.Kampf
             Sieger = null;
             Laeuft = true;
             m_GegnerDenktAb = Time.time + 1.5f;
+            if (GegnerTrainer != null) GegnerTrainer.Neustart();
+            if (Stadion != null) Stadion.Jubeln(0.8f);
             Melden("Der Kampf beginnt. Wasser ist stark gegen Feuer, weich dem Strahl aus!");
             Debug.Log("[Kampf] Neue Runde");
         }
@@ -181,6 +195,8 @@ namespace CardboardXR.Demos.Kampf
             {
                 Laeuft = false;
                 Sieger = Spieler.Lebt ? "Du hast gewonnen!" : "Die Wasser-Schildkröte hat gewonnen!";
+                if (GegnerTrainer != null) { if (Spieler.Lebt) GegnerTrainer.Niederlage(); else GegnerTrainer.Sieg(); }
+                if (Stadion != null) Stadion.Jubeln(1f);
                 Melden(Sieger);
                 Debug.Log($"[Kampf] Ende: {Sieger} Leben Echse {Spieler.Leben}, Schildkröte {Gegner.Leben}");
             }
@@ -205,6 +221,7 @@ namespace CardboardXR.Demos.Kampf
                 Gegner.PanzerBis = Time.time + 2.5f;
                 Gegner.BeschaeftigtBis = Time.time + 0.6f;
                 Melden("Die Schildkröte zieht sich in den Panzer zurück!");
+                if (GegnerTrainer != null) GegnerTrainer.Befehl();
                 return;
             }
             if (abstand < KampfRegeln.Panzerstoss.Reichweite && Gegner.Bereit(KampfRegeln.Panzerstoss) && Random.value < 0.7f) { Versuche(Gegner, KampfRegeln.Panzerstoss); return; }
@@ -217,6 +234,7 @@ namespace CardboardXR.Demos.Kampf
             a.BereitAb[m] = Time.time + m.Abklingzeit;
             a.BeschaeftigtBis = Time.time + m.Ansage + 0.25f;
             a.SendMessage("Attack", m.Ansage, SendMessageOptions.DontRequireReceiver);
+            if (!a.IstSpieler && GegnerTrainer != null) GegnerTrainer.Befehl();
             Melden($"{a.Anzeigename} setzt {m.Name} ein!");
             Debug.Log($"[Kampf] {a.Anzeigename}: {m.Name}");
             StartCoroutine(Ablauf(a, m));
@@ -225,23 +243,35 @@ namespace CardboardXR.Demos.Kampf
         IEnumerator Ablauf(Kreatur a, Angriff m)
         {
             var ansage = KampfFx.Ansage(a.transform, m);
+            var laden = KampfFx.Aufladen(a.Maul, m.Typ, m.Ansage);
             yield return new WaitForSeconds(m.Ansage);
             if (ansage != null) Destroy(ansage);
+            if (laden != null) Destroy(laden);
             if (!a.Lebt || !Laeuft) yield break;
 
             if (m.Typ == Element.Feuer) KampfFx.Flammenwurf(a.Maul, m.Reichweite);
             else if (m.Typ == Element.Wasser) KampfFx.Wasserstrahl(a.Maul, m.Reichweite);
-            else { KampfFx.Kratzer(a.transform); a.transform.localPosition += a.Blick * 0.6f; }
+            else { KampfFx.Krallen(a.transform); a.transform.localPosition += a.Blick * 0.6f; }
 
             yield return new WaitForSeconds(m.Typ == Element.Normal ? 0.05f : 0.25f);
             var t = a.Gegner;
-            if (!KampfRegeln.InReichweite(a.Pos, a.Blick, t.Pos, m.Reichweite, m.KegelGrad)) { Zahl(t, "Daneben!", Color.white); yield break; }
+            if (!KampfRegeln.InReichweite(a.Pos, a.Blick, t.Pos, m.Reichweite, m.KegelGrad)) { Zahl(t, "Daneben!", Color.white); KampfFx.Staub(t.transform.position, 1f); yield break; }
             if (t.Weicht) { Zahl(t, "Ausgewichen!", new Color(0.7f, 1f, 0.7f)); Debug.Log($"[Kampf] {t.Anzeigename} ausgewichen"); yield break; }
 
             var wirkung = KampfRegeln.Wirkung(m.Typ, t.Typ);
             var voll = Random.value < 0.1f;
             var schaden = KampfRegeln.Schaden(m.Staerke, wirkung, m.Typ == a.Typ, Time.time < t.PanzerBis, voll, Random.Range(0.9f, 1.1f));
             t.Treffer(schaden);
+            // Einschlag mit Blitz, Funken und Ring; beide Figuren frieren kurz ein (Hit-Stop)
+            var stark = voll || wirkung > 1f;
+            KampfFx.Einschlag(t.transform.position + Vector3.up * (1.0f * KampfFx.S), t.transform.position, m.Typ, stark);
+            foreach (var k in new[] { a, t })
+            {
+                var anim = k.GetComponent<ModellAnim>();
+                if (anim != null) anim.Einfrieren(stark ? 0.14f : 0.08f);
+            }
+            if (Stadion != null) Stadion.Jubeln(stark ? 1f : 0.6f);
+            if (GegnerTrainer != null) { if (t == Gegner) GegnerTrainer.Getroffen(); else GegnerTrainer.Freuen(); }
             var farbe = wirkung > 1f ? new Color(1f, 0.9f, 0.2f) : wirkung < 1f ? new Color(0.75f, 0.75f, 0.75f) : Color.white;
             Zahl(t, "-" + schaden + (voll ? " Volltreffer!" : ""), farbe);
             if (wirkung > 1f) Melden("Das ist sehr effektiv!");
@@ -258,7 +288,8 @@ namespace CardboardXR.Demos.Kampf
             var assets = M3Assets.Instance;
             if (assets != null && assets.Medium != null) tmp.font = assets.Medium;
             tmp.text = text;
-            tmp.fontSize = 6f;
+            tmp.fontSize = 7.5f;
+            tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.color = farbe;
@@ -283,6 +314,8 @@ namespace CardboardXR.Demos.Kampf
                 if (alter > 1.2f || t == null) { if (t != null) Destroy(t.gameObject); m_Zahlen.RemoveAt(i); continue; }
                 t.localPosition += Vector3.up * Time.deltaTime;
                 t.rotation = blick;
+                var pop = alter < 0.15f ? Mathf.Lerp(1.8f, 1f, alter / 0.15f) : 1f;
+                t.localScale = Vector3.one * pop;
                 farbe.a = 1f - alter / 1.2f;
                 text.color = farbe;
             }
