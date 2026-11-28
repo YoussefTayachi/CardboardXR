@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace CardboardXR.Demos.Kampf
 {
-    public enum Befehl { Keiner, Feuer, Kratzer, Angriff, Ausweichen, Links, Rechts, Dahin, Ran, Zurueck }
+    public enum Befehl { Keiner, Spezial, Feuer, Kratzer, Angriff, Ausweichen, Links, Rechts, Dahin, Ran, Zurueck }
 
     // Liest Befehlswörter aus dem Text der Spracherkennung. Die Erkennung liefert den ganzen Satz
     // eines Laufs immer wieder neu, während er wächst. Darum merkt sich der Aufrufer, bis zu welchem
@@ -16,6 +16,7 @@ namespace CardboardXR.Demos.Kampf
         {
             ("feuer", Befehl.Feuer), ("feier", Befehl.Feuer), ("flamm", Befehl.Feuer),
             ("brenn", Befehl.Feuer), ("feuerball", Befehl.Feuer),
+            ("spezial", Befehl.Spezial), ("sturm", Befehl.Spezial), ("glut", Befehl.Spezial),
             ("kratz", Befehl.Kratzer), ("krall", Befehl.Kratzer), ("klaue", Befehl.Kratzer), ("schlag", Befehl.Kratzer),
             ("angriff", Befehl.Angriff), ("attacke", Befehl.Angriff), ("attack", Befehl.Angriff),
             ("ausweich", Befehl.Ausweichen), ("weich", Befehl.Ausweichen), ("spring", Befehl.Ausweichen),

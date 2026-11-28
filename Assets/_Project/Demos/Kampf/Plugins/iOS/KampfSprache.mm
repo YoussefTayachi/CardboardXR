@@ -63,7 +63,7 @@ static void SpracheStarten(void)
     if (s_Erkenner.supportsOnDeviceRecognition) anfrage.requiresOnDeviceRecognition = YES;
     anfrage.taskHint = SFSpeechRecognitionTaskHintSearch;
     anfrage.contextualStrings = @[@"Feuer", @"Flammenwurf", @"Kratzer", @"Kralle", @"Angriff", @"Ausweichen",
-                                  @"Weg", @"Spring", @"Links", @"Rechts", @"Dahin", @"Lauf", @"Ran", @"Zurück"];
+                                  @"Weg", @"Spring", @"Links", @"Rechts", @"Dahin", @"Lauf", @"Ran", @"Zurück", @"Glutsturm", @"Spezial"];
     if (@available(iOS 16.0, *)) anfrage.addsPunctuation = NO;
     s_Anfrage = anfrage;
 

@@ -410,7 +410,7 @@ namespace CardboardXR.Demos.Kampf
                 Versetzen, "my_location", 124f);
             m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -136f), new Vector2(400f, 22f));
             m_StimmeAnzeige = M3.Text("Stimme", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -158f), new Vector2(400f, 22f));
-            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Kratzer · Weg · Links · Rechts · Dahin · Ran\nKopf kippen: ausweichen · Nicken: angreifen",
+            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Glutsturm · Kratzer · Weg · Links · Rechts · Dahin\nKopf kippen: ausweichen · Nicken: angreifen",
                 M3Theme.Type.BodyMedium, new Vector2(0f, -190f), new Vector2(400f, 40f));
             WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -18f, -38f);
         }

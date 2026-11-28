@@ -30,6 +30,8 @@ namespace CardboardXR.Demos.Kampf
         public const float k_ArenaRadius = 6f;
 
         public static readonly Angriff Flammenwurf = new("Flammenwurf", Element.Feuer, 22, 6.5f, 28f, 0.55f, 2.2f);
+        // Spezialangriff der Echse: stärker und breiter, lange Ansage, lange Pause
+        public static readonly Angriff Glutsturm = new("Glutsturm", Element.Feuer, 34, 7.5f, 40f, 1.1f, 9f);
         public static readonly Angriff Kratzer = new("Kratzer", Element.Normal, 12, 2.4f, 50f, 0.3f, 0.9f);
         public static readonly Angriff Wasserstrahl = new("Wasserstrahl", Element.Wasser, 7, 7f, 22f, 1.3f, 3.6f);
         public static readonly Angriff Panzerstoss = new("Panzerstoß", Element.Normal, 10, 2.6f, 50f, 0.8f, 2.2f);

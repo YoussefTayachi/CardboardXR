@@ -163,6 +163,7 @@ namespace CardboardXR.Demos.Kampf
             switch (b)
             {
                 case Befehl.Feuer: return Versuche(Spieler, KampfRegeln.Flammenwurf) ? "Flammenwurf!" : null;
+                case Befehl.Spezial: return Versuche(Spieler, KampfRegeln.Glutsturm) ? "GLUTSTURM!" : null;
                 case Befehl.Kratzer:
                     // Zu weit weg: erst hinlaufen, dann kratzen
                     if (abstand > KampfRegeln.Kratzer.Reichweite - 0.3f) { m_KratzenNachLauf = true; m_Ziel = Gegner.Pos + (Spieler.Pos - Gegner.Pos).normalized * 1.6f; m_FreiAb = Time.time + 3f; return "Kratzer!"; }
@@ -302,7 +303,8 @@ namespace CardboardXR.Demos.Kampf
             if (!a.Lebt || !Laeuft) yield break;
 
             a.Vorstossen();
-            if (m.Typ == Element.Feuer) KampfFx.Flammenwurf(a.Maul, m.Reichweite);
+            if (m == KampfRegeln.Glutsturm) { KampfFx.Flammenwurf(a.Maul, m.Reichweite); KampfFx.Flammenwurf(a.Maul, m.Reichweite * 0.8f); if (Stadion != null) Stadion.Jubeln(1f); }
+            else if (m.Typ == Element.Feuer) KampfFx.Flammenwurf(a.Maul, m.Reichweite);
             else if (m.Typ == Element.Wasser) KampfFx.Wasserstrahl(a.Maul, m.Reichweite);
             else { KampfFx.Krallen(a.transform); a.transform.localPosition += a.Blick * 0.6f; }
 
@@ -316,7 +318,7 @@ namespace CardboardXR.Demos.Kampf
             var schaden = KampfRegeln.Schaden(m.Staerke, wirkung, m.Typ == a.Typ, Time.time < t.PanzerBis, voll, Random.Range(0.9f, 1.1f));
             t.Treffer(schaden);
             // Einschlag mit Blitz, Funken und Ring; beide Figuren frieren kurz ein (Hit-Stop)
-            var stark = voll || wirkung > 1f;
+            var stark = voll || wirkung > 1f || m == KampfRegeln.Glutsturm;
             KampfFx.Einschlag(t.transform.position + Vector3.up * (1.0f * KampfFx.S), t.transform.position, m.Typ, stark);
             foreach (var k in new[] { a, t })
             {
