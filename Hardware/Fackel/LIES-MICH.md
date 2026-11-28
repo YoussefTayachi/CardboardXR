@@ -23,4 +23,4 @@ arduino-cli upload  --fqbn esp32:esp32:m5stack_atom:PartitionScheme=min_spiffs,U
 Prüfen ohne Bluetooth (Youssefs PC hat keins): seriell mit 115200 mitlesen, jeder Knopfdruck erscheint als `[Fackel] Knopf unten/oben`.
 
 ## Stand 28.11.2026
-Aufgespielt (esp32-Kern 3.3.12, 1,1 MB), startet und wirbt als `VR-Fackel`. Knopf über USB und Bluetooth am iPhone noch ungetestet. App-Anbindung (CoreBluetooth) noch nicht gebaut.
+Aufgespielt (esp32-Kern 3.3.12, 1,1 MB), startet und wirbt als `VR-Fackel`. Knopf über USB geprüft (10:23): 13 Drücke in 30 s, kurz, lang (bis 2 s) und schnell hintereinander, alle sauber erkannt, kein Prellen. Bluetooth am iPhone noch ungetestet. App-Anbindung (CoreBluetooth) von der Elementduell-Sitzung gebaut (36f4f71), ungetestet.
