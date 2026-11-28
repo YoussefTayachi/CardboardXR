@@ -59,3 +59,4 @@ tags: [vrgames/thema]
 - Materialien müssen als Assets in `Resources` liegen, sonst wirft Unity die Shader aus dem Bau (alles magenta).
 - Nebel-Varianten werden gestrippt, wenn die Szene keinen Nebel hat: Nebel in der Szene einschalten.
 - Erster Prüflauf nach einem frischen Bau hing einmal nach dem Laden, zweiter lief durch (vermutlich Shader-Cache).
+- Demo-Szenen entstehen beim Bau nur, wenn sie fehlen (`DemoScenes.EnsureScene`). Neue Felder in `BuildScene` kommen also nie aufs Gerät, solange die Szene im Repo liegt. Neue Figuren darum über `Resources/` laden.

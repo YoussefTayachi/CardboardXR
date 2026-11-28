@@ -1,5 +1,5 @@
 ---
-kurz: Feuer-Echse gegen Wasser-Schildkröte auf dem Zimmerboden, erstes Spiel, läuft auf dem iPhone
+kurz: Drei Monster (Echse, Schildkröte, Blitz-Frettchen) mit je vier Angriffen, Ausdauer, Würfen und Kulissen; läuft auf dem iPhone
 stand: 2026-11-28
 tags: [vrgames/spiel]
 ---
@@ -16,7 +16,28 @@ Demo `Kampf` (Katalog-Id `kampf`, Index 5), Ordner `Assets/_Project/Demos/Kampf/
 6. Musik startet mit der Arena (Intro, dann Schleife). Einstellungspanel öffnen pausiert Kampf und Musik.
 7. Knopf **Modus** im Panel: **Stadion** schaltet auf volle VR (Kamerabild aus), Arena im Maßstab 0,55 mit Tribünen, rund 400 jubelnden Zuschauern, Flutlicht und gegnerischem Trainer. **Zimmer** schaltet zurück auf Mixed Reality.
 
-## Regeln (`KampfRegeln.cs`)
+## Fassung 6 (28.11. nachmittags)
+Wunsch nach dem Test von Fassung 5: mehr Monster, je vier Attacken, eigene Kulisse, Würfe, Umfallen, Ausdauer wie in einem Kampfsportspiel.
+
+| Monster | Element | Fern | Nah | Platz 3 | Spezial | Tempo | Ausdauer |
+|---|---|---|---|---|---|---|---|
+| Feuer-Echse | Feuer | Flammenwurf | Krallenhieb | Schleuderwurf | Glutsturm | 5 | 100, +14/s |
+| Wasser-Schildkröte | Wasser | Wasserstrahl | Panzerstoß | Panzerschutz | Flutwelle | 3,6 | 120, +10/s |
+| Blitz-Frettchen | Elektro | Funkenstrahl | Blitzsprung | Fesselwurf | Donnerkeil | 6,2 | 90, +18/s |
+
+- **Wahl:** Knopf „Monster wechseln“. Gegner ist das nächste in der Liste (Echse gegen Schildkröte, Schildkröte gegen Frettchen, Frettchen gegen Echse). Elektro schlägt Wasser.
+- **Kulisse** im Stadion gehört dem Gegner: Strand mit Wasser um das Feld, Gewitter mit Strommasten und Blitzen, Vulkan mit Lavaring und Kegeln. Im Zimmer färbt sich nur der Randkreis, dazu Glut, Gischt oder Funken.
+- **Ausdauer** (türkiser Balken unter dem Leben): Angriffe kosten 12 bis 40, Ausweichen 15. Unter 40 % der Kosten geht es nicht („Zu müde!“), auf null keucht das Monster 1,6 s. Unter 30 % wird es langsamer. Treffer kosten auch Ausdauer.
+- **Umfallen:** Nahkampf hat Wucht, die Chance steigt, je müder das Ziel ist. Würfe werfen immer. Wer liegt, kann 1,3 s nichts und nimmt 20 % mehr Schaden.
+- **Wurf:** packen (Ziel kann in der Ansage noch ausweichen), hochheben, einmal herumdrehen, 5,5 Einheiten weit werfen, harte Landung.
+- **Donnerkeil:** Ring am Boden markiert die Stelle, nach 1 s schlägt der Blitz dort ein. Weglaufen reicht.
+- **Steuerung:** Fackel lang = nah am Gegner Wurf, sonst Spezial. Neue Wörter: Wurf, Werfen, Pack, Faust, Schlag, Blitz, Donner. Über dem Monster steht klein die Quelle jedes Befehls (Stimme, Fackel, Kopf, Hand, Knopf).
+- Das Monster tänzelt ohne Befehl nicht mehr, es steht ruhig (Youssef: „er bewegt sich die ganze Zeit“).
+- Gegner spart Ausdauer, weicht manchmal kurz vor dem Einschlag aus und bestraft Liegende und Erschöpfte.
+- Frettchen: `Resources/KampfRes/Frettchen.fbx` und `.mat` (neue Monster über Resources, weil die Szene beim Bau nicht neu entsteht). Blender-Datei `Werkzeuge/Blender/frettchen_3d.blend`.
+- Commit e1ae464, 28 Tests grün, Vorschaubilder geprüft. **Auf dem iPhone noch nicht gesehen.**
+
+## Regeln (`KampfRegeln.cs`, Stand Fassung 5)
 | Angriff | Element | Stärke | Reichweite | Ansage | Abklingen |
 |---|---|---|---|---|---|
 | Flammenwurf | Feuer | 22 | 6,5 | 0,55 s | 2,2 s |
