@@ -1,0 +1,4 @@
+Kampfmusik im Spiel: "JRPG Epic Rock Battle Theme #1" von HydroGene, Lizenz CC0 (gemeinfrei, keine Namensnennung nötig).
+Quelle: https://opengameart.org/content/jrpg-epic-rock-battle-theme-1
+Dateien: KampfIntro.mp3 (jrpg_battle_intro.mp3), KampfSchleife.mp3 (jrpg_battle_loop.mp3), geladen 27.11.2026.
+Kampfmusik.wav: eigene Komposition aus Werkzeuge/kampfmusik.py, Ersatz.

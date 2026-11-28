@@ -1,0 +1,2 @@
+Trainer.fbx: Figur und Bewegungen von Quaternius (Universal Base Characters, Universal Animation Library), CC0, übernommen aus der Duell-Demo (Baendiger.fbx).
+Fx/Flare.png, Funke.png, Licht.png: Kenney Particle Pack, CC0, aus der Duell-Demo.
