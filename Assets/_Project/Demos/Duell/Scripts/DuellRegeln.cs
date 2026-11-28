@@ -20,7 +20,7 @@ namespace CardboardXR.Demos.Duell
     public enum Art { Geschoss, Welle, Einschlag, Schild }
 
     // Was der Spieler mit dem Körper gemacht hat.
-    public enum Signal { Schnipsen, Doppelschnipsen, Stoss, Faustschlag, Stampfen, OffeneHand, Zeigen, HandHoch }
+    public enum Signal { Schnipsen, Doppelschnipsen, Stoss, Faustschlag, Stampfen, OffeneHand, Zeigen, HandHoch, FackelKurz, FackelDoppelt, FackelLang }
 
     public readonly struct Werte
     {
@@ -94,6 +94,10 @@ namespace CardboardXR.Demos.Duell
         public static Technik? Zuordnung(Element e, Signal s)
         {
             if (s == Signal.OffeneHand) return Schild(e);
+            // VR-Fackel: kurz die erste, doppelt die zweite, lang (wie Aufladen) die dritte Technik
+            if (s == Signal.FackelKurz) return Techniken(e)[0];
+            if (s == Signal.FackelDoppelt) return Techniken(e)[1];
+            if (s == Signal.FackelLang) return Techniken(e)[2];
             switch (e)
             {
                 case Element.Feuer:

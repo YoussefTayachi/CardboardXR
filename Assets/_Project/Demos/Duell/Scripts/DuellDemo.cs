@@ -82,6 +82,7 @@ namespace CardboardXR.Demos.Duell
             m_Element = e;
             m_Gewaehlt = true;
             if (m_Haende != null) m_Haende.SetzeElement(e);
+            m_Eingabe.Fackel?.Farbe(DuellRegeln.Farbe(e));
             Debug.Log($"[Duell] Element gewählt: {e}");
             if (m_Hinweis != null) Destroy(m_Hinweis.gameObject);
             const float abstand = 1.5f;
@@ -104,7 +105,7 @@ namespace CardboardXR.Demos.Duell
             var gegnerElement = (Element)(((int)m_Element + Random.Range(1, 3)) % 3);
             m_Spiel = DuellSpiel.Bauen(platziert.transform, m_Core.Head, fuss, gegnerFuss, m_Element, gegnerElement);
             m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
-            m_Spiel.SpielerGetroffen += _ => m_RandBis = Time.time + 0.35f;
+            m_Spiel.SpielerGetroffen += _ => { m_RandBis = Time.time + 0.35f; m_Eingabe.Fackel?.Blitzen(Color.red); };
             if (m_Hinweis != null) Destroy(m_Hinweis.gameObject);
             m_Hinweis = null;
             BauePanel();
@@ -148,7 +149,7 @@ namespace CardboardXR.Demos.Duell
             }
             m_Eingabe.Aktiv = m_Spiel.Laeuft && !m_Spiel.Pausiert;
             m_Status.text = $"Du {m_Spiel.SpielerLeben}   ·   {m_Spiel.GegnerName} ({DuellRegeln.Name(m_Spiel.GegnerElement)}) {m_Spiel.GegnerLeben}   ·   {m_Spiel.SiegeSpieler}:{m_Spiel.SiegeGegner}";
-            m_Sensoren.text = $"Kraft {m_Spiel.SpielerKraft:F0}   ·   {(m_Eingabe.HandErkannt ? "Hand" : "keine Hand")}   ·   {m_Eingabe.MikroStatus} {m_Eingabe.MikroSpitze:F2}   ·   Stoß {m_Eingabe.StossSpitze:F2} g" +
+            m_Sensoren.text = $"Kraft {m_Spiel.SpielerKraft:F0}   ·   {(m_Eingabe.HandErkannt ? "Hand" : "keine Hand")}   ·   {m_Eingabe.MikroStatus} {m_Eingabe.MikroSpitze:F2}   ·   Stoß {m_Eingabe.StossSpitze:F2} g   ·   {CardboardXR.Demos.Gemeinsam.Fackel.Text(m_Eingabe.Fackel.Status)}" +
                               (m_LetzteGeste.Length > 0 ? "\nzuletzt: " + m_LetzteGeste : "");
         }
 
@@ -181,9 +182,9 @@ namespace CardboardXR.Demos.Duell
 
         public static string Bewegungen(Element e) => e switch
         {
-            Element.Feuer => "Schnipsen: Funke · zweimal Schnipsen oder Stoß: Drache\nStampfen: Feuerwelle · Hand offen halten: Schild",
-            Element.Erde => "Faust nach vorn: Steinfaust · Stampfen: Stachelwelle\nHand hochreißen: Felssäule · Hand offen halten: Wand",
-            _ => "Zeigen: Blitzstrahl · Schnipsen: Kugelblitz\nStampfen: Donnerschlag · Hand offen halten: Schild",
+            Element.Feuer => "Schnipsen: Funke · zweimal Schnipsen oder Stoß: Drache\nStampfen: Feuerwelle · Hand offen halten: Schild\nFackel: kurz Funke, doppelt Drache, lang Feuerwelle",
+            Element.Erde => "Faust nach vorn: Steinfaust · Stampfen: Stachelwelle\nHand hochreißen: Felssäule · Hand offen halten: Wand\nFackel: kurz Steinfaust, doppelt Stachelwelle, lang Säule",
+            _ => "Zeigen: Blitzstrahl · Schnipsen: Kugelblitz\nStampfen: Donnerschlag · Hand offen halten: Schild\nFackel: kurz Strahl, doppelt Kugelblitz, lang Donner",
         };
 
         void Versetzen()

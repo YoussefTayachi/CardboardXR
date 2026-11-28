@@ -3,6 +3,7 @@
     "rootNamespace": "CardboardXR.Demos.Duell",
     "references": [
         "CardboardXR.Demos",
+        "CardboardXR.Demos.Gemeinsam",
         "CardboardXR.Stereo",
         "CardboardXR.Hands",
         "CardboardXR.Interaction",

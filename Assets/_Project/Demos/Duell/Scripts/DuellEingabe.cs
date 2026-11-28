@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using CardboardXR.Demos.Gemeinsam;
 
 namespace CardboardXR.Demos.Duell
 {
@@ -23,6 +24,7 @@ namespace CardboardXR.Demos.Duell
         public string MikroStatus { get; private set; } = "Mikro startet";
         public float MikroSpitze { get; private set; }
         public float StossSpitze { get; private set; }
+        public Fackel Fackel { get; private set; }
 
         // Zustand je Hand; heute eine, später zwei (IHandQuelle)
         class HandZustand
@@ -61,11 +63,21 @@ namespace CardboardXR.Demos.Duell
             m_Acc = Accelerometer.current;
             if (m_Acc != null && !m_Acc.enabled) { InputSystem.EnableDevice(m_Acc); m_AccSelbstAn = true; }
             StartCoroutine(MikroStarten());
+            Fackel = Fackel.Instanz;
+            Fackel.Ereignis += OnFackel;
             Debug.Log($"[Duell] Eingabe bereit, Beschleunigungssensor {(m_Acc != null ? "da" : "fehlt")}");
+        }
+
+        void OnFackel(FackelEreignis e)
+        {
+            if (!Aktiv) return;
+            var s = e switch { FackelEreignis.Kurz => Signal.FackelKurz, FackelEreignis.Doppelt => Signal.FackelDoppelt, _ => Signal.FackelLang };
+            Melden(s, Entstehung(), "Fackel", true);
         }
 
         public void Beenden()
         {
+            if (Fackel != null) Fackel.Ereignis -= OnFackel;
             if (m_Mikro != null) Microphone.End(null);
             m_Mikro = null;
             if (m_AccSelbstAn && m_Acc != null) InputSystem.DisableDevice(m_Acc);

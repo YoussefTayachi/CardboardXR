@@ -32,6 +32,10 @@ namespace CardboardXR.Demos.Duell.Tests
             // fremde Bewegungen lösen nichts aus: Erde kann nicht schnipsen, Feuer nicht zeigen
             Assert.IsNull(DuellRegeln.Zuordnung(Element.Erde, Signal.Schnipsen));
             Assert.IsNull(DuellRegeln.Zuordnung(Element.Feuer, Signal.Zeigen));
+            // VR-Fackel: kurz, doppelt, lang sind die ersten drei Techniken jedes Elements
+            Assert.AreEqual(Technik.Funke, DuellRegeln.Zuordnung(Element.Feuer, Signal.FackelKurz));
+            Assert.AreEqual(Technik.Stachelwelle, DuellRegeln.Zuordnung(Element.Erde, Signal.FackelDoppelt));
+            Assert.AreEqual(Technik.Donnerschlag, DuellRegeln.Zuordnung(Element.Blitz, Signal.FackelLang));
         }
 
         [Test]
