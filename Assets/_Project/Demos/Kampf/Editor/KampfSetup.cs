@@ -23,7 +23,7 @@ namespace ProjectBootstrap
         {
             Id = "kampf",
             Title = "Monsterkampf",
-            Description = "Eine Feuer-Echse und eine Wasser-Schildkröte kämpfen auf deinem Boden. Zeig auf den Gegner für Flammenwurf, kratz nach unten, wisch zum Ausweichen.",
+            Description = "Drei Monster mit je vier Angriffen kämpfen auf deinem Boden: Feuer, Schlag, Wurf, Spezial. Spar Ausdauer, wirf den Gegner um.",
             Tagline = "Monster kämpfen in deinem Zimmer",
             Icon = "bolt",
             Tint = new Color(0.95f, 0.45f, 0.15f),

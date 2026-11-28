@@ -20,14 +20,137 @@ namespace CardboardXR.Demos.Kampf
         float m_Jubel, m_JubelZiel;
         static readonly int k_JubelId = Shader.PropertyToID("_Jubel");
 
-        public static Stadion Bauen(Transform arena)
+        // thema: Element des Heimmonsters. Feuer baut einen Vulkankessel (dunkler Fels, Lavaring,
+        // aufsteigende Glut), Wasser einen Strand mit Wasser um das Feld, Elektro eine Gewitternacht mit
+        // Strommasten und Blitzen am Himmel. Normal ist das Abendstadion.
+        public static Stadion Bauen(Transform arena, Element thema = Element.Normal)
         {
             var go = new GameObject("Stadion");
             go.transform.SetParent(arena, false);
             go.AddComponent<VirtualEnvironment>();
             var s = go.AddComponent<Stadion>();
             s.Aufbauen();
+            s.Thema(thema);
             return s;
+        }
+
+        Renderer m_Himmel, m_Rasen, m_Feld;
+        Element m_Thema;
+        float m_GewitterAb;
+        Light m_Blitzlicht;
+
+        static void Toenen(Renderer r, Color c)
+        {
+            if (r == null || r.sharedMaterial == null) return;
+            var m = new Material(r.sharedMaterial);
+            m.SetColor("_BaseColor", c);
+            r.sharedMaterial = m;
+        }
+
+        GameObject Form(PrimitiveType typ, Vector3 pos, Vector3 groesse, Color farbe, Quaternion dreh = default)
+        {
+            var go = KampfFx.Flaechenteil(typ, transform, pos, groesse, farbe);
+            if (dreh != default) go.transform.localRotation = dreh;
+            return go;
+        }
+
+        void Thema(Element e)
+        {
+            m_Thema = e;
+            if (e == Element.Normal) return;
+            if (e == Element.Feuer)
+            {
+                Toenen(m_Himmel, new Color(1f, 0.42f, 0.28f));
+                Toenen(m_Rasen, new Color(0.32f, 0.24f, 0.22f));
+                Toenen(m_Feld, new Color(0.75f, 0.55f, 0.45f));
+                // Lavaring zwischen Feld und Tribüne, glühende Risse, Vulkankegel hinter den Rängen
+                Form(PrimitiveType.Cylinder, new Vector3(0f, 0.002f, 0f), new Vector3(25f, 0.001f, 25f), new Color(1f, 0.35f, 0.05f, 0.9f));
+                Form(PrimitiveType.Cylinder, new Vector3(0f, 0.005f, 0f), new Vector3(20f, 0.001f, 20f), new Color(0.18f, 0.12f, 0.1f, 1f));
+                for (var i = 0; i < 10; i++)
+                {
+                    var a = i * 36f + 10f;
+                    var r = Quaternion.Euler(0f, a, 0f);
+                    Form(PrimitiveType.Cube, r * new Vector3(0f, 0.008f, 10.6f), new Vector3(0.25f, 0.01f, Random.Range(1.5f, 3f)), new Color(1f, 0.55f, 0.1f, 0.85f), r);
+                }
+                for (var i = 0; i < 5; i++)
+                {
+                    var a = (i * 72f + 20f) * Mathf.Deg2Rad;
+                    var pos = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(42f, 55f);
+                    var h = Random.Range(16f, 28f);
+                    // Kegel aus fünf immer schmaleren Scheiben, oben glühender Krater
+                    for (var k = 0; k < 5; k++)
+                    {
+                        var breite = h * (1.6f - k * 0.27f);
+                        Form(PrimitiveType.Cylinder, pos + Vector3.up * (h * (k + 0.5f) / 5f), new Vector3(breite, h * 0.1f, breite), new Color(0.13f - k * 0.01f, 0.08f, 0.07f, 1f));
+                    }
+                    Form(PrimitiveType.Sphere, pos + Vector3.up * h, new Vector3(h * 0.4f, h * 0.08f, h * 0.4f), new Color(1f, 0.4f, 0.05f, 0.9f));
+                }
+                KampfFx.Umgebung(transform, Element.Feuer, 11f, 0.2f, 2f);
+                Licht(new Color(1f, 0.45f, 0.2f), 1.1f);
+            }
+            else if (e == Element.Wasser)
+            {
+                Toenen(m_Himmel, new Color(0.8f, 0.95f, 1.15f));
+                Toenen(m_Rasen, new Color(1.05f, 0.92f, 0.7f));
+                Toenen(m_Feld, new Color(1.05f, 0.97f, 0.85f));
+                // Wasser rund ums Feld, heller Uferstreifen, Felsen im Wasser
+                Form(PrimitiveType.Cylinder, new Vector3(0f, 0.002f, 0f), new Vector3(26f, 0.001f, 26f), new Color(0.15f, 0.55f, 0.85f, 0.85f));
+                Form(PrimitiveType.Cylinder, new Vector3(0f, 0.005f, 0f), new Vector3(19.5f, 0.001f, 19.5f), new Color(0.95f, 0.88f, 0.68f, 1f));
+                for (var i = 0; i < 7; i++)
+                {
+                    var a = (i * 51f + 15f) * Mathf.Deg2Rad;
+                    var pos = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(10.8f, 12.2f);
+                    var g = Random.Range(0.6f, 1.4f);
+                    Form(PrimitiveType.Sphere, pos, new Vector3(g * 1.4f, g, g * 1.2f), new Color(0.45f, 0.5f, 0.55f, 1f));
+                }
+                KampfFx.Umgebung(transform, Element.Wasser, 11.5f, 0.2f, 2f);
+                Licht(new Color(0.75f, 0.9f, 1f), 0.6f);
+            }
+            else if (e == Element.Elektro)
+            {
+                Toenen(m_Himmel, new Color(0.3f, 0.26f, 0.5f));
+                Toenen(m_Rasen, new Color(0.35f, 0.38f, 0.48f));
+                Toenen(m_Feld, new Color(0.7f, 0.75f, 0.9f));
+                // Leuchtender Rand ums Feld, vier Strommasten mit glimmenden Köpfen
+                Form(PrimitiveType.Cylinder, new Vector3(0f, 0.002f, 0f), new Vector3(21f, 0.001f, 21f), new Color(0.3f, 0.9f, 1f, 0.5f));
+                Form(PrimitiveType.Cylinder, new Vector3(0f, 0.005f, 0f), new Vector3(20.2f, 0.001f, 20.2f), new Color(0.2f, 0.22f, 0.3f, 1f));
+                for (var i = 0; i < 4; i++)
+                {
+                    var a = (i * 90f) * Mathf.Deg2Rad;
+                    var pos = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 11.5f;
+                    Form(PrimitiveType.Cylinder, pos + Vector3.up * 3f, new Vector3(0.35f, 3f, 0.35f), new Color(0.25f, 0.27f, 0.32f, 1f));
+                    Form(PrimitiveType.Sphere, pos + Vector3.up * 6.2f, Vector3.one * 0.9f, new Color(0.5f, 1f, 1f, 1f));
+                    var funken = new GameObject("Mastfunken").transform;
+                    funken.SetParent(transform, false);
+                    funken.localPosition = pos + Vector3.up * 6.2f;
+                    KampfFx.Schwanzfunken(funken);
+                }
+                KampfFx.Umgebung(transform, Element.Elektro, 10.5f, 0.3f, 1.5f);
+                m_Blitzlicht = Licht(new Color(0.75f, 0.8f, 1f), 0f);
+                m_GewitterAb = Time.time + 2f;
+            }
+        }
+
+        Light Licht(Color c, float staerke)
+        {
+            var l = new GameObject("Stimmungslicht").AddComponent<Light>();
+            l.transform.SetParent(transform, false);
+            l.transform.localRotation = Quaternion.Euler(50f, 30f, 0f);
+            l.type = LightType.Directional; l.color = c; l.intensity = staerke; l.shadows = LightShadows.None;
+            return l;
+        }
+
+        // Gewitter: alle paar Sekunden ein Blitz am Himmel, das Licht flackert grell auf
+        void Gewitter()
+        {
+            if (m_Blitzlicht == null) return;
+            m_Blitzlicht.intensity = Mathf.MoveTowards(m_Blitzlicht.intensity, 0f, Time.deltaTime * 8f);
+            if (Time.time < m_GewitterAb) return;
+            m_GewitterAb = Time.time + Random.Range(3f, 7f);
+            m_Blitzlicht.intensity = 2.2f;
+            var a = Random.Range(0f, Mathf.PI * 2f);
+            var p = transform.TransformPoint(new Vector3(Mathf.Cos(a) * 40f, 30f, Mathf.Sin(a) * 40f));
+            Aufblitzen.Starten(p, KampfFx.LichthofFlaeche, new Color(0.8f, 0.85f, 1f), 10f * KampfFx.S, 40f * KampfFx.S, 0.35f, true);
         }
 
         static Material M(string name)
@@ -46,12 +169,15 @@ namespace CardboardXR.Demos.Kampf
             himmel.transform.SetParent(transform, false);
             himmel.transform.localScale = new Vector3(-140f, 140f, 140f);
             Teil(himmel, M("Himmel"), false);
+            m_Himmel = himmel.GetComponent<Renderer>();
 
             // Rasen weit hinaus, darauf das Kampffeld mit Kreidelinien
             var rasen = Flaeche("Rasen", 160f, 0f);
             Teil(rasen, M("Rasen"), true);
             var feld = Flaeche("Feld", 18f, 0.01f);
             Teil(feld, M("Feld"), true);
+            m_Rasen = rasen.GetComponent<Renderer>();
+            m_Feld = feld.GetComponent<Renderer>();
 
             BaueTribuenen();
             BauePublikum();
@@ -321,6 +447,7 @@ namespace CardboardXR.Demos.Kampf
             m_JubelZiel = Mathf.MoveTowards(m_JubelZiel, 0.15f, Time.deltaTime * 0.35f);
             m_Jubel = Mathf.Lerp(m_Jubel, m_JubelZiel, Time.deltaTime * 6f);
             if (m_Publikum != null) m_Publikum.SetFloat(k_JubelId, m_Jubel);
+            if (m_Thema == Element.Elektro) Gewitter();
         }
 
         void OnDestroy()

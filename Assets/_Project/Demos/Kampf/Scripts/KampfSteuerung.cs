@@ -3,7 +3,9 @@ using UnityEngine;
 
 namespace CardboardXR.Demos.Kampf
 {
-    public enum Befehl { Keiner, Spezial, Feuer, Kratzer, Angriff, Ausweichen, Links, Rechts, Dahin, Ran, Zurueck }
+    // Feuer ist der Fernangriff des Monsters (Platz 0), Kratzer der Nahkampf (1), Wurf Packen oder
+    // Schutz (2), Spezial der stärkste Angriff (3). So gelten dieselben Wörter für jedes Monster.
+    public enum Befehl { Keiner, Spezial, Feuer, Kratzer, Angriff, Ausweichen, Links, Rechts, Dahin, Ran, Zurueck, Wurf }
 
     // Liest Befehlswörter aus dem Text der Spracherkennung. Die Erkennung liefert den ganzen Satz
     // eines Laufs immer wieder neu, während er wächst. Darum merkt sich der Aufrufer, bis zu welchem
@@ -14,10 +16,16 @@ namespace CardboardXR.Demos.Kampf
         // Wortanfänge, die einen Befehl auslösen. Ähnlich klingende Verhörer stehen mit drin.
         static readonly (string stamm, Befehl befehl)[] k_Staemme =
         {
+            ("blitzsp", Befehl.Kratzer), ("sprungangriff", Befehl.Kratzer),
             ("feuer", Befehl.Feuer), ("feier", Befehl.Feuer), ("flamm", Befehl.Feuer),
             ("brenn", Befehl.Feuer), ("feuerball", Befehl.Feuer),
+            ("blitz", Befehl.Feuer), ("funk", Befehl.Feuer), ("strahl", Befehl.Feuer), ("wasser", Befehl.Feuer),
             ("spezial", Befehl.Spezial), ("sturm", Befehl.Spezial), ("glut", Befehl.Spezial),
+            ("donner", Befehl.Spezial), ("flut", Befehl.Spezial), ("welle", Befehl.Spezial),
             ("kratz", Befehl.Kratzer), ("krall", Befehl.Kratzer), ("klaue", Befehl.Kratzer), ("schlag", Befehl.Kratzer),
+            ("faust", Befehl.Kratzer), ("hieb", Befehl.Kratzer), ("tritt", Befehl.Kratzer), ("panzerst", Befehl.Kratzer), ("rammen", Befehl.Kratzer),
+            ("wurf", Befehl.Wurf), ("werf", Befehl.Wurf), ("wirf", Befehl.Wurf), ("pack", Befehl.Wurf), ("schnapp", Befehl.Wurf),
+            ("greif", Befehl.Wurf), ("fessel", Befehl.Wurf), ("schleuder", Befehl.Wurf), ("panzersch", Befehl.Wurf), ("schutz", Befehl.Wurf),
             ("angriff", Befehl.Angriff), ("attacke", Befehl.Angriff), ("attack", Befehl.Angriff),
             ("ausweich", Befehl.Ausweichen), ("weich", Befehl.Ausweichen), ("spring", Befehl.Ausweichen),
             ("hüpf", Befehl.Ausweichen), ("duck", Befehl.Ausweichen), ("vorsicht", Befehl.Ausweichen), ("achtung", Befehl.Ausweichen),

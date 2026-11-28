@@ -17,6 +17,15 @@ namespace CardboardXR.Demos.Kampf
 
         public static readonly Color FeuerFarbe = new(1f, 0.45f, 0.08f);
         public static readonly Color WasserFarbe = new(0.2f, 0.65f, 1f);
+        public static readonly Color ElektroFarbe = new(0.45f, 0.95f, 1f);
+
+        public static Color Farbe(Element e) => e switch
+        {
+            Element.Feuer => FeuerFarbe,
+            Element.Wasser => WasserFarbe,
+            Element.Elektro => ElektroFarbe,
+            _ => new Color(1f, 0.95f, 0.8f),
+        };
 
         static ParticleSystem Neu(Transform parent, string name, bool loop, Material material, float fps = 0f)
         {
@@ -115,7 +124,7 @@ namespace CardboardXR.Demos.Kampf
         // Licht wird heller. Dauer = Ansagezeit des Angriffs. Der Aufrufer zerstört das Objekt.
         public static GameObject Aufladen(Transform maul, Element typ, float dauer)
         {
-            var farbe = typ == Element.Feuer ? FeuerFarbe : typ == Element.Wasser ? WasserFarbe : new Color(1f, 1f, 0.85f);
+            var farbe = Farbe(typ);
             var root = new GameObject("Aufladen");
             root.transform.SetParent(maul, false);
 
@@ -269,7 +278,7 @@ namespace CardboardXR.Demos.Kampf
         // Einschlag am Ziel: heller Blitz, Funken in alle Richtungen, Ring am Boden, Rauch oder Dampf.
         public static void Einschlag(Vector3 pos, Vector3 boden, Element typ, bool stark)
         {
-            var farbe = typ == Element.Feuer ? FeuerFarbe : typ == Element.Wasser ? WasserFarbe : new Color(1f, 0.95f, 0.8f);
+            var farbe = Farbe(typ);
             var groesse = stark ? 1.5f : 1f;
             Aufblitzen.Starten(pos, LichthofFlaeche, Color.Lerp(farbe, Color.white, 0.5f), 1.2f * S * groesse, 3.2f * S * groesse, 0.22f, true);
             Aufblitzen.Starten(boden + Vector3.up * 0.01f, Ring, farbe, 0.5f * S, 4.5f * S * groesse, 0.4f, false);
@@ -335,11 +344,180 @@ namespace CardboardXR.Demos.Kampf
             ring.transform.rotation = Quaternion.LookRotation(-richtung);
         }
 
+
+        // ---------- Elektro ----------
+
+        // Funkenstrahl: ein zuckender, weiß-türkiser Strahl aus schnellen, gestreckten Funken, dazu
+        // ein Lichthof und kleine Entladungen am Rand.
+        public static void Funkenstrahl(Transform maul, float reichweite)
+        {
+            var ps = Neu(maul, "Funkenstrahl", false, Funke);
+            var m = ps.main; m.duration = 0.45f; m.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.3f);
+            m.startSpeed = M(reichweite * 3f, reichweite * 3.8f); m.startSize = M(0.12f, 0.24f);
+            var e = ps.emission; e.rateOverTime = 260f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 3f; sh.radius = 0.05f * S;
+            var c = ps.colorOverLifetime; c.enabled = true; c.color = Verlauf(Color.white, ElektroFarbe, new Color(0.3f, 0.4f, 1f));
+            var no = ps.noise; no.enabled = true; no.strength = 1.6f * S; no.frequency = 3f; no.scrollSpeed = 4f;
+            var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 2f;
+            ps.Play();
+
+            var hof = Neu(maul, "Lichthof", false, Lichthof);
+            var mh = hof.main; mh.duration = 0.45f; mh.startLifetime = 0.25f; mh.startSpeed = M(reichweite * 2.4f, reichweite * 3f); mh.startSize = M(1.2f, 1.8f);
+            var eh = hof.emission; eh.rateOverTime = 40f;
+            var shh = hof.shape; shh.shapeType = ParticleSystemShapeType.Cone; shh.angle = 3f; shh.radius = 0.04f * S;
+            var ch = hof.colorOverLifetime; ch.enabled = true; ch.color = Blende(ElektroFarbe, 0.6f);
+            hof.Play();
+
+            var rand = Neu(maul, "Entladung", false, Funke);
+            var mr = rand.main; mr.duration = 0.45f; mr.startLifetime = new ParticleSystem.MinMaxCurve(0.1f, 0.25f);
+            mr.startSpeed = M(reichweite, reichweite * 2f); mr.startSize = M(0.05f, 0.1f);
+            var er = rand.emission; er.rateOverTime = 120f;
+            var sr = rand.shape; sr.shapeType = ParticleSystemShapeType.Cone; sr.angle = 25f; sr.radius = 0.1f * S;
+            var cr = rand.colorOverLifetime; cr.enabled = true; cr.color = Blende(Color.white);
+            var rr = rand.GetComponent<ParticleSystemRenderer>(); rr.renderMode = ParticleSystemRenderMode.Stretch; rr.velocityScale = 0.08f; rr.lengthScale = 1f;
+            rand.Play();
+
+            Druckwelle(maul.position, maul.forward, ElektroFarbe, 1.4f);
+            Blitz(maul.position, ElektroFarbe, 6f, 7f);
+            KampfKlang.Spiele("Feuer", maul.position, 0.5f);
+            foreach (var p in new[] { ps, hof, rand }) Object.Destroy(p.gameObject, 1.5f);
+        }
+
+        // Leuchtende Spur zwischen zwei Punkten (Blitzsprung): Funken entlang der Strecke.
+        public static void Funkenspur(Vector3 von, Vector3 bis)
+        {
+            var go = new GameObject("Funkenspur");
+            go.transform.position = (von + bis) / 2f;
+            var weg = bis - von;
+            if (weg.sqrMagnitude > 1e-6f) go.transform.rotation = Quaternion.LookRotation(weg);
+            var ps = Neu(go.transform, "Spur", false, Funke);
+            var m = ps.main; m.duration = 0.1f; m.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.5f);
+            m.startSpeed = M(0.5f, 2.5f); m.startSize = M(0.06f, 0.16f);
+            var e = ps.emission; e.rateOverTime = 0f; e.SetBursts(new[] { new ParticleSystem.Burst(0f, 50) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.3f * S, 0.4f * S, Mathf.Max(weg.magnitude, 0.01f));
+            var c = ps.colorOverLifetime; c.enabled = true; c.color = Blende(ElektroFarbe);
+            var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1.5f;
+            ps.Play();
+            Blitz(go.transform.position, ElektroFarbe, 5f, 6f);
+            Object.Destroy(go, 1f);
+        }
+
+        // Pulsierender Ring am Boden, wo gleich der Donnerkeil einschlägt. Der Aufrufer zerstört ihn.
+        public static GameObject DonnerMarke(Transform arena, Vector3 lokal)
+        {
+            var root = new GameObject("Donnermarke");
+            root.transform.SetParent(arena, false);
+            root.transform.localPosition = lokal;
+            var c = ElektroFarbe; c.a = 0.55f;
+            Flaechenteil(PrimitiveType.Cylinder, root.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.8f, 0.01f, 2.8f), c);
+            root.AddComponent<Pulsieren>();
+            return root;
+        }
+
+        // Donnerkeil: ein Blitz fährt von oben in den Boden. Gestreckte Funken stürzen senkrecht herab,
+        // greller Lichthof, Ring und Funkenregen am Einschlag.
+        public static void Donnerkeil(Vector3 boden)
+        {
+            var go = new GameObject("Donnerkeil");
+            go.transform.position = boden + Vector3.up * (9f * S);
+            go.transform.rotation = Quaternion.LookRotation(Vector3.down);
+            var ps = Neu(go.transform, "Blitz", false, Funke);
+            var m = ps.main; m.duration = 0.25f; m.startLifetime = 0.12f;
+            m.startSpeed = M(70f, 80f); m.startSize = M(0.35f, 0.6f);
+            var e = ps.emission; e.rateOverTime = 0f;
+            e.SetBursts(new[] { new ParticleSystem.Burst(0f, 30), new ParticleSystem.Burst(0.08f, 30), new ParticleSystem.Burst(0.16f, 20) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 2f; sh.radius = 0.15f * S;
+            var c = ps.colorOverLifetime; c.enabled = true; c.color = Verlauf(Color.white, ElektroFarbe, new Color(0.5f, 0.5f, 1f));
+            var no = ps.noise; no.enabled = true; no.strength = 3f * S; no.frequency = 5f;
+            var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.02f; r.lengthScale = 6f;
+            ps.Play();
+            Aufblitzen.Starten(boden + Vector3.up * (4f * S), LichthofFlaeche, Color.Lerp(ElektroFarbe, Color.white, 0.6f), 3f * S, 9f * S, 0.3f, true);
+            Einschlag(boden + Vector3.up * (0.5f * S), boden, Element.Elektro, true);
+            Blitz(boden + Vector3.up * (3f * S), Color.white, 12f, 14f);
+            Object.Destroy(go, 1f);
+        }
+
+        // Knisternde Funken an der Schwanzspitze des Frettchens, immer an
+        public static void Schwanzfunken(Transform spitze)
+        {
+            var ps = Neu(spitze, "Schwanzfunken", true, Funke);
+            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(0.1f, 0.25f);
+            m.startSpeed = M(0.5f, 2f); m.startSize = M(0.04f, 0.09f);
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            var e = ps.emission; e.rateOverTime = 35f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.12f * S;
+            var c = ps.colorOverLifetime; c.enabled = true; c.color = Blende(ElektroFarbe);
+            var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.08f; r.lengthScale = 1f;
+            ps.Play();
+            var hof = Neu(spitze, "Glimmen", true, Lichthof);
+            var mh = hof.main; mh.startLifetime = 0.2f; mh.startSpeed = 0f; mh.startSize = M(0.45f, 0.65f);
+            mh.simulationSpace = ParticleSystemSimulationSpace.Local;
+            var eh = hof.emission; eh.rateOverTime = 20f;
+            var chh = hof.colorOverLifetime; chh.enabled = true; chh.color = Blende(ElektroFarbe, 0.7f);
+            hof.Play();
+        }
+
+        // Packen: Ring und Staub, wo der Griff sitzt
+        public static void Packen(Vector3 pos)
+        {
+            Aufblitzen.Starten(pos, LichthofFlaeche, new Color(1f, 0.95f, 0.8f), 0.8f * S, 2.5f * S, 0.2f, true);
+            Staub(pos, 1.2f);
+            KampfKlang.Spiele("Kratzer", pos, 0.7f);
+        }
+
+        // Harte Landung nach dem Wurf: Staubwolke, Ring, Bodenblitz
+        public static void Landung(Vector3 boden)
+        {
+            Staub(boden, 2.6f);
+            Aufblitzen.Starten(boden + Vector3.up * 0.01f, Ring, new Color(1f, 0.9f, 0.7f), 0.6f * S, 6f * S, 0.45f, false);
+            Einschlag(boden + Vector3.up * (0.4f * S), boden, Element.Normal, true);
+        }
+
+        // ---------- Umgebung je Element ----------
+
+        // Dauerhafte Teilchen rund um die Arena, die das Element der Kulisse zeigen: aufsteigende Glut
+        // (Feuer), treibende Gischt (Wasser), knisternde Funken (Elektro). radius in Arena-Einheiten.
+        public static GameObject Umgebung(Transform arena, Element e, float radius, float hoehe, float menge = 1f)
+        {
+            var go = new GameObject("Umgebung " + e);
+            go.transform.SetParent(arena, false);
+            var mat = e == Element.Feuer ? Glut : e == Element.Wasser ? Gischt : Funke;
+            var ps = Neu(go.transform, "Teilchen", true, mat);
+            var m = ps.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 400;
+            var em = ps.emission;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Donut; sh.radius = radius * S; sh.donutRadius = radius * 0.25f * S;
+            sh.rotation = new Vector3(90f, 0f, 0f);
+            var c = ps.colorOverLifetime; c.enabled = true;
+            if (e == Element.Feuer)
+            {
+                m.startLifetime = new ParticleSystem.MinMaxCurve(2f, 4f); m.startSpeed = M(0.2f, 0.6f); m.startSize = M(0.08f, 0.2f);
+                m.gravityModifier = -0.05f * S; em.rateOverTime = 40f * menge;
+                c.color = Blende(new Color(1f, 0.55f, 0.15f));
+                var no = ps.noise; no.enabled = true; no.strength = 0.6f * S; no.frequency = 0.5f;
+            }
+            else if (e == Element.Wasser)
+            {
+                m.startLifetime = new ParticleSystem.MinMaxCurve(2f, 3.5f); m.startSpeed = M(0.1f, 0.4f); m.startSize = M(0.8f, 1.6f);
+                m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f); em.rateOverTime = 14f * menge;
+                c.color = Blende(new Color(0.8f, 0.92f, 1f), 0.35f);
+            }
+            else
+            {
+                m.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.4f); m.startSpeed = M(1f, 3f); m.startSize = M(0.04f, 0.1f);
+                em.rateOverTime = 50f * menge;
+                c.color = Blende(ElektroFarbe);
+                var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1f;
+            }
+            go.transform.localPosition = Vector3.up * hoehe;
+            ps.Play();
+            return go;
+        }
+
         // ---------- Ansage am Boden ----------
 
         public static GameObject Ansage(Transform koerper, Angriff a)
         {
-            var c = a.Typ == Element.Feuer ? new Color(1f, 0.5f, 0.1f, 0.6f) : a.Typ == Element.Wasser ? new Color(0.3f, 0.7f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.5f);
+            var c = Farbe(a.Typ); c.a = a.Typ == Element.Normal ? 0.5f : 0.6f;
             var root = new GameObject("Ansage");
             root.transform.SetParent(koerper, false);
             Flaechenteil(PrimitiveType.Cylinder, root.transform, new Vector3(0f, 0.02f, 0f), new Vector3(2.2f, 0.01f, 2.2f), c);

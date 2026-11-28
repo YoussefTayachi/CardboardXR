@@ -21,9 +21,21 @@ namespace CardboardXR.Demos.Kampf
         public float UnverwundbarBis, PanzerBis, BeschaeftigtBis;
         public readonly Dictionary<Angriff, float> BereitAb = new();
 
+        // Ausdauer wie in einem Kampfsportspiel: Angriffe und Ausweichen kosten, Ruhe bringt sie zurück.
+        // Auf null: erschöpft, steht keuchend still. Umgeworfen: liegt kurz und steht wieder auf.
+        public MonsterArt Art;
+        public float Ausdauer = 100f;
+        public int MaxAusdauer = 100;
+        public float Erholung = 14f;
+        public float ErschoepftBis, LiegtBis;
+        public bool Gehalten;   // wird gerade gepackt und getragen, der Werfer bewegt die Figur
+
         public bool Lebt => Leben > 0;
         public bool Weicht => Time.time < UnverwundbarBis;
-        public bool KannHandeln => Lebt && Time.time >= BeschaeftigtBis;
+        public bool Liegt => Time.time < LiegtBis;
+        public bool Erschoepft => Time.time < ErschoepftBis;
+        public float AusdauerAnteil => Mathf.Clamp01(Ausdauer / Mathf.Max(1, MaxAusdauer));
+        public bool KannHandeln => Lebt && Time.time >= BeschaeftigtBis && !Liegt && !Erschoepft && !Gehalten;
         public Vector3 Pos => transform.localPosition;
 
         Renderer[] m_Renderer;
@@ -37,6 +49,7 @@ namespace CardboardXR.Demos.Kampf
         float m_Phase;
         // Zeitpunkte der Körpereinlagen: Sprung beim Ausweichen, Ausholen vor dem Angriff, Vorstoß, Treffer
         float m_SprungAb = -10f, m_AusholenAb = -10f, m_AusholenDauer = 0.5f, m_StossAb = -10f, m_TrefferAb = -10f;
+        float m_UmfallAb = -10f, m_UmfallDauer = 1.3f, m_UmfallSeite = 1f;
         static readonly int k_Flash = Shader.PropertyToID("_FlashColor");
 
         // Beschleunigung in Arena-Einheiten pro Sekunde zum Quadrat: kurz anlaufen, kurz abbremsen
@@ -65,7 +78,8 @@ namespace CardboardXR.Demos.Kampf
         {
             if (!Lebt) return;
             richtung.y = 0f;
-            m_Soll = richtung.sqrMagnitude > 0.01f ? richtung.normalized * Tempo : Vector3.zero;
+            var tempo = Erschoepft ? Tempo * 0.25f : Tempo * KampfRegeln.TempoFaktor(AusdauerAnteil);
+            m_Soll = richtung.sqrMagnitude > 0.01f ? richtung.normalized * tempo : Vector3.zero;
             m_SollZeit = Time.time;
         }
 
@@ -82,9 +96,39 @@ namespace CardboardXR.Demos.Kampf
         // Blickrichtung in Arena-Koordinaten
         public Vector3 Blick => transform.localRotation * Vector3.forward;
 
+        // Zieht Ausdauer ab, wenn genug da ist. Fällt sie dabei auf null, ist die Figur erschöpft.
+        public bool Bezahlen(int kosten)
+        {
+            if (!KampfRegeln.KannBezahlen(Ausdauer, kosten)) return false;
+            Ausdauer = Mathf.Max(0f, Ausdauer - kosten);
+            if (Ausdauer <= 0f) Erschoepfen();
+            return true;
+        }
+
+        public void Erschoepfen()
+        {
+            ErschoepftBis = Time.time + KampfRegeln.k_ErschoepftDauer;
+            SendMessage("Tired", SendMessageOptions.DontRequireReceiver);
+            Debug.Log($"[Kampf] {Anzeigename} ist erschöpft");
+        }
+
+        // Umgeworfen: kippt zur Seite, liegt, steht wieder auf. Kann solange nichts tun und nicht ausweichen.
+        public void Umfallen(float dauer)
+        {
+            m_UmfallAb = Time.time;
+            m_UmfallDauer = Mathf.Max(0.8f, dauer);
+            m_UmfallSeite = Random.value < 0.5f ? -1f : 1f;
+            LiegtBis = Time.time + m_UmfallDauer;
+            BeschaeftigtBis = Mathf.Max(BeschaeftigtBis, LiegtBis);
+            m_AusholenAb = -10f;
+            KampfFx.Staub(transform.position, 1.6f);
+            Debug.Log($"[Kampf] {Anzeigename} liegt am Boden");
+        }
+
         public bool Ausweichen(Vector3 seite)
         {
-            if (!Lebt || !Bereit(KampfRegeln.Ausweichen)) return false;
+            if (!Lebt || Liegt || Gehalten || Erschoepft || !Bereit(KampfRegeln.Ausweichen)) return false;
+            if (!Bezahlen(KampfRegeln.Ausweichen.Kosten)) return false;
             BereitAb[KampfRegeln.Ausweichen] = Time.time + KampfRegeln.Ausweichen.Abklingzeit;
             UnverwundbarBis = Time.time + 0.7f;
             seite.y = 0f;
@@ -117,15 +161,16 @@ namespace CardboardXR.Demos.Kampf
         public void Zuruecksetzen(Vector3 pos, float blickGrad)
         {
             Leben = MaxLeben; BereitAb.Clear(); BeschaeftigtBis = 0f; UnverwundbarBis = 0f; PanzerBis = 0f;
+            Ausdauer = MaxAusdauer; ErschoepftBis = 0f; LiegtBis = 0f; Gehalten = false;
             m_Schwung = Vector3.zero; m_Geschw = Vector3.zero; m_Soll = Vector3.zero;
-            m_SprungAb = m_AusholenAb = m_StossAb = m_TrefferAb = -10f;
+            m_SprungAb = m_AusholenAb = m_StossAb = m_TrefferAb = m_UmfallAb = -10f;
             transform.localPosition = pos;
             transform.localRotation = Quaternion.Euler(0f, blickGrad, 0f);
         }
 
         // Körpereinlagen, die die Figur lebendig machen, zusammengerechnet: Versatz in Arena-Einheiten
         // (z nach vorn), Nicken in Grad (positiv nach vorn), Atmen als Höhenfaktor.
-        (Vector3 versatz, float nick, float atem) Einlagen()
+        (Vector3 versatz, float nick, float atem, float roll) Einlagen()
         {
             var t = Time.time;
             var v = Vector3.zero;
@@ -148,17 +193,36 @@ namespace CardboardXR.Demos.Kampf
             // Treffer: nach hinten geworfen
             var pt = (t - m_TrefferAb) / 0.45f;
             if (pt >= 0f && pt < 1f) { var e = (1f - pt) * (1f - pt); nick -= 22f * e; v.y += 0.2f * e; v.z -= 0.3f * e; }
-            // Hüpfen im Lauftakt, Atmen im Stand
+            // Umgeworfen: in 0,25 s zur Seite kippen, liegen, in den letzten 0,45 s wieder aufrichten
+            var roll = 0f;
+            var pu = t - m_UmfallAb;
+            if (pu >= 0f && pu < m_UmfallDauer)
+            {
+                var kipp = pu < 0.25f ? Mathf.SmoothStep(0f, 1f, pu / 0.25f)
+                    : pu > m_UmfallDauer - 0.45f ? Mathf.SmoothStep(1f, 0f, (pu - (m_UmfallDauer - 0.45f)) / 0.45f) : 1f;
+                roll = 82f * kipp * m_UmfallSeite;
+                v.y -= 0.25f * kipp;
+                // beim Aufschlagen kurz nachfedern
+                if (pu > 0.25f && pu < 0.45f) v.y += Mathf.Sin((pu - 0.25f) / 0.2f * Mathf.PI) * 0.15f;
+            }
+            // Erschöpft: Kopf hängt, schweres Atmen
+            var muede = Erschoepft ? 1f : Mathf.Clamp01((0.25f - AusdauerAnteil) / 0.25f) * 0.5f;
+            nick += 14f * muede;
+            // Hüpfen im Lauftakt, Atmen im Stand (müde tiefer und schneller)
             v.y += Mathf.Abs(Mathf.Sin(t * 10f + m_Phase)) * 0.14f * lauf;
-            var atem = 1f + Mathf.Sin(t * 2.2f + m_Phase) * 0.02f * (1f - lauf);
-            return (v, nick, atem);
+            var atem = 1f + Mathf.Sin(t * (2.2f + 3f * muede) + m_Phase) * (0.02f + 0.04f * muede) * (1f - lauf);
+            return (v, nick, atem, roll);
         }
 
         void Update()
         {
             var dt = Time.deltaTime;
+            Ausdauer = KampfRegeln.Erholen(Ausdauer, MaxAusdauer, Erholung * (Liegt ? 0.6f : 1f), dt,
+                m_Geschw.magnitude > Tempo * 0.4f, Time.time < BeschaeftigtBis && !Liegt && !Erschoepft);
+            // Getragen: der Werfer setzt Lage und Drehung, eigene Bewegung ruht
+            if (Gehalten) { m_Geschw = Vector3.zero; m_Schwung = Vector3.zero; Faerben(); return; }
             // Laufen: weich beschleunigen und bremsen. Kam in diesem Bild kein Laufbefehl, Ziel null.
-            if (Time.time - m_SollZeit > 0.05f || !Lebt) m_Soll = Vector3.zero;
+            if (Time.time - m_SollZeit > 0.05f || !Lebt || Liegt) m_Soll = Vector3.zero;
             m_Geschw = Vector3.MoveTowards(m_Geschw, m_Soll, k_Beschleunigung * dt);
             if (m_Geschw.sqrMagnitude > 1e-4f)
                 transform.localPosition = KampfRegeln.InArena(transform.localPosition + m_Geschw * dt, KampfRegeln.k_ArenaRadius);
@@ -170,8 +234,8 @@ namespace CardboardXR.Demos.Kampf
                 var lokal = Quaternion.Inverse(transform.localRotation) * gesamt;
                 var vor = Mathf.Clamp(lokal.z * 2.2f, -12f, 12f);
                 var seit = Mathf.Clamp(-lokal.x * 2.5f, -20f, 20f);
-                var (versatz, nick, atem) = Einlagen();
-                var ziel = m_ModellRuhe * Quaternion.Euler(vor + nick, 0f, seit);
+                var (versatz, nick, atem, roll) = Einlagen();
+                var ziel = m_ModellRuhe * Quaternion.Euler(vor + nick, 0f, seit + roll);
                 m_Modell.localRotation = Quaternion.Slerp(m_Modell.localRotation, ziel, 14f * dt);
                 m_Modell.localPosition = Vector3.Lerp(m_Modell.localPosition, m_ModellRuhePos + versatz, 20f * dt);
                 m_Modell.localScale = new Vector3(m_Modell.localScale.x, m_Modell.localScale.x * atem, m_Modell.localScale.z);
@@ -191,6 +255,16 @@ namespace CardboardXR.Demos.Kampf
                 transform.localPosition = KampfRegeln.InArena(transform.localPosition, KampfRegeln.k_ArenaRadius);
             }
 
+            Faerben();
+
+            // kampfunfähig: umkippen
+            if (!Lebt)
+                transform.localRotation = Quaternion.Slerp(transform.localRotation,
+                    Quaternion.Euler(0f, transform.localEulerAngles.y, 80f), 3f * dt);
+        }
+
+        void Faerben()
+        {
             // weißer Blitz im Moment des Treffers, dann rot, hell beim Ausweichen, bläulich im Panzer
             var weiss = Time.time < m_WeissBis;
             var rot = Time.time < m_RotBis;
@@ -204,11 +278,6 @@ namespace CardboardXR.Demos.Kampf
                 m.SetColor("_BaseColor", c);
                 if (m.HasProperty(k_Flash)) m.SetColor(k_Flash, weiss ? new Color(1f, 1f, 1f, 0.85f) : Color.clear);
             }
-
-            // kampfunfähig: umkippen
-            if (!Lebt)
-                transform.localRotation = Quaternion.Slerp(transform.localRotation,
-                    Quaternion.Euler(0f, transform.localEulerAngles.y, 80f), 3f * dt);
         }
     }
 
@@ -310,5 +379,6 @@ namespace CardboardXR.Demos.Kampf
         public void Attack(float ansage) => Spielen(m_Angriff, Mathf.Clamp(12f / 30f / Mathf.Max(ansage, 0.1f), 0.5f, 2f));
         public void Hit() => Spielen(m_Treffer);
         public void Dodge() => Spielen(m_Ausweichen, 1.3f);
+        public void Tired() => Spielen(m_Treffer, 0.5f);
     }
 }

@@ -6,18 +6,13 @@ using UnityEngine;
 
 namespace CardboardXR.Demos.Kampf
 {
-    // Monsterkampf: Eine Feuer-Echse (du) und eine Wasser-Schildkröte (der Computer) kämpfen auf deinem
-    // Boden. Schau auf den Boden und pinche: dort steht die Arena, 2,4 m breit, vorn bei dir die Echse.
-    // Dann pinchst du auf eine Stelle in der Arena, und die Echse läuft dorthin. Angriffe kommen über
-    // Gesten der Hand (KampfGesten): auf die Schildkröte zeigen ist Flammenwurf, schnell nach unten
-    // kratzen ist Kratzer, schnell nach rechts oder links wischen ist Ausweichen. Das Panel links hat
-    // dieselben Aktionen als Knöpfe. Während des Kampfs läuft Kampfmusik (JRPG-Rock, CC0) in Schleife.
-    // Der Knopf Stadion schaltet das Kamerabild ab und baut ein Stadion mit Publikum um dich: du stehst
-    // im Trainerfeld, die Monster sind gut 1 m groß, gegenüber steht der gegnerische Trainer. Zimmer
-    // schaltet zurück auf die kleine Arena auf deinem Boden. Wasser ist stark gegen Feuer: Weich dem Wasserstrahl aus, wenn der
-    // blaue Streifen am Boden erscheint. Der Kampf pausiert, solange das Einstellungspanel offen ist.
-    // Ein verlorener Hand-Tracker bricht nichts ab: das Laufziel bleibt, bis die Echse ankommt.
-    // Logs [Kampf].
+    // Monsterkampf: Zwei Monster kämpfen auf deinem Boden (oder im Stadion). Du wählst eins von drei
+    // (Feuer-Echse, Wasser-Schildkröte, Blitz-Frettchen), der Gegner ist das nächste, die Kulisse im
+    // Stadion gehört dem Gegner (Strand, Gewitter, Vulkan). Jedes Monster hat vier Angriffe: Fernangriff,
+    // Nahkampf, Wurf oder Schutz, Spezial. Ausdauer (türkiser Balken) kostet jeder Angriff, auf null keucht
+    // das Monster kurz. Nahkampf und Würfe werfen um. Befehle kommen über die Stimme, die VR-Fackel
+    // (kurz Angriff, lang Wurf in der Nähe sonst Spezial, doppelt Ausweichen), den Kopf, die Hand und das
+    // Panel. Über dem Monster steht bei jedem Befehl klein, woher er kam. Logs [Kampf].
     public class KampfDemo : Demo, IPinchHandler
     {
         [SerializeField] GameObject m_ArenaAnker;
@@ -59,8 +54,8 @@ namespace CardboardXR.Demos.Kampf
 
         // VR-Fackel (Atom Lite per Bluetooth, Gemeinsam/Fackel.cs): kurz Angriff, lang Glutsturm,
         // doppelt Ausweichen. Die LED leuchtet orange wie die Echse, rot bei Treffer, weiß beim Ausweichen.
-        static readonly Color k_FackelOrange = new(1f, 0.35f, 0.05f);
         bool m_Fackel;
+        MonsterArt m_SpielerArt = KampfRegeln.Echse;
         int m_LebenVorher = -1;
         bool m_WichVorher;
 
@@ -157,7 +152,7 @@ namespace CardboardXR.Demos.Kampf
             m_Fackel = true;
             Gemeinsam.Fackel.Starten();
             Gemeinsam.Fackel.Ereignis += OnFackel;
-            Gemeinsam.Fackel.Farbe(k_FackelOrange);
+            Gemeinsam.Fackel.Farbe(m_SpielerArt.Farbe);
             // Die Kamera verfolgt die Fackel-LED (Magenta): nach links oder rechts wischen ist Ausweichen
             Gemeinsam.LedVerfolgung.Starten(m_Core.Head);
         }
@@ -168,7 +163,7 @@ namespace CardboardXR.Demos.Kampf
             Ausfuehren(e switch
             {
                 Gemeinsam.FackelEreignis.Kurz => Befehl.Angriff,
-                Gemeinsam.FackelEreignis.Lang => Befehl.Spezial,
+                Gemeinsam.FackelEreignis.Lang => m_Spiel.LangerDruck(),
                 Gemeinsam.FackelEreignis.Doppelt => Befehl.Ausweichen,
                 _ => Befehl.Keiner,
             }, "Fackel");
@@ -213,9 +208,37 @@ namespace CardboardXR.Demos.Kampf
         void SpielBauen(Transform anker, float massstab, bool arena)
         {
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
-            m_Spiel = KampfSpiel.Bauen(anker, m_Echse, m_EchseMaterial, m_Schildkroete, m_SchildkroeteMaterial, m_Core.Head, massstab, arena);
+            if (Modell(m_SpielerArt).modell == null) m_SpielerArt = KampfRegeln.Echse;
+            m_Spiel = KampfSpiel.Bauen(anker, Modell, m_SpielerArt, m_Core.Head, massstab, arena);
+            if (m_Fackel) Gemeinsam.Fackel.Farbe(m_SpielerArt.Farbe);
             m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
             m_Spiel.Neustart();
+        }
+
+        // Figur und Material je Monsterart. Echse und Schildkröte hängen an der Szene, neuere Monster
+        // liegen in Resources/KampfRes (Modell und Material mit dem Namen der Art).
+        (GameObject modell, Material material) Modell(MonsterArt art)
+        {
+            if (art == KampfRegeln.Echse) return (m_Echse, m_EchseMaterial);
+            if (art == KampfRegeln.Schildkroete) return (m_Schildkroete, m_SchildkroeteMaterial);
+            return (Resources.Load<GameObject>("KampfRes/" + art.Modell), Resources.Load<Material>("KampfRes/" + art.Modell));
+        }
+
+        // Nächstes eigenes Monster wählen; der Gegner und die Kulisse wechseln mit.
+        void MonsterWechseln()
+        {
+            if (m_Anker == null) return;
+            var i = System.Array.IndexOf(KampfRegeln.Alle, m_SpielerArt);
+            for (var n = 1; n <= KampfRegeln.Alle.Length; n++)
+            {
+                var art = KampfRegeln.Alle[(i + n) % KampfRegeln.Alle.Length];
+                if (Modell(art).modell != null) { m_SpielerArt = art; break; }
+            }
+            SpielBauen(m_Arena ? m_StadionAnker : m_Anker, m_Arena ? k_StadionMassstab : KampfRegeln.k_Massstab, m_Arena);
+            if (m_Panel != null) Destroy(m_Panel.gameObject);
+            BauePanel();
+            MusikStarten();
+            Debug.Log($"[Kampf] Monster gewählt: {m_SpielerArt.Name}");
         }
 
         // Zwischen Zimmer (Kamerabild, kleine Arena am Boden) und Stadion (volle VR) umschalten.
@@ -281,7 +304,7 @@ namespace CardboardXR.Demos.Kampf
             if (m_Spiel == null || m_Status == null) return;
             var s = m_Spiel.Spieler;
             var g = m_Spiel.Gegner;
-            m_Status.text = $"Echse {s.Leben}   ·   Schildkröte {g.Leben}";
+            m_Status.text = $"{m_Spiel.SpielerArt.Kurz} {s.Leben} · Kraft {s.Ausdauer:F0}   |   {m_Spiel.GegnerArt.Kurz} {g.Leben}";
             Stimme();
             Kopf();
             Gesten();
@@ -299,7 +322,7 @@ namespace CardboardXR.Demos.Kampf
             var text = m_Spiel.Befehlen(b, punkt, rechts);
             Debug.Log($"[Kampf] Befehl {b} von {quelle}: {(text ?? "geht gerade nicht")}");
             if (text == null) return;
-            m_Spiel.Ruf(text);
+            m_Spiel.Ruf(text, quelle);
             m_LetzteGeste = $"{text} ({quelle})";
         }
 
@@ -440,29 +463,37 @@ namespace CardboardXR.Demos.Kampf
             WorldUi.PlaceInFront(m_Hinweis, m_Core.Head, abstand, -12f);
         }
 
-        // Das Kampfpanel steht links neben der Arena, damit es die Figuren nicht verdeckt.
+        // Das Kampfpanel steht links neben der Arena, damit es die Figuren nicht verdeckt. Oben die vier
+        // Angriffe des eigenen Monsters, darunter Ausweichen und die Wahl des Monsters.
         void BauePanel()
         {
             const float abstand = 1.3f;
-            m_Panel = WorldUi.Panel("Kampf Panel", transform, new Vector2(420f, 420f), abstand);
-            m_Status = M3.Text("Status", m_Panel, "", M3Theme.Type.TitleMedium, new Vector2(0f, 130f), new Vector2(390f, 40f));
-            m_Meldung = M3.Text("Meldung", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, 88f), new Vector2(390f, 44f));
-            M3.Button("Flammenwurf", m_Panel, "Flammenwurf", M3Button.Variant.Filled, new Vector2(-100f, 32f),
-                () => m_Spiel?.Angreifen(KampfRegeln.Flammenwurf), "bolt", 180f);
-            M3.Button("Kratzer", m_Panel, "Kratzer", M3Button.Variant.Tonal, new Vector2(100f, 32f),
-                () => m_Spiel?.Angreifen(KampfRegeln.Kratzer), "front_hand", 180f);
-            M3.Button("Ausweichen", m_Panel, "Ausweichen", M3Button.Variant.Tonal, new Vector2(0f, -32f),
-                () => m_Spiel?.SpielerWeicht(), "open_with", 380f);
-            M3.Button("Neu", m_Panel, "Neu", M3Button.Variant.Outlined, new Vector2(-132f, -100f),
-                () => { m_Spiel?.Neustart(); MusikStarten(); }, "replay", 124f);
-            M3.Button("Modus", m_Panel, m_Arena ? "Zimmer" : "Stadion", M3Button.Variant.Filled, new Vector2(0f, -100f),
-                Umschalten, m_Arena ? "view_in_ar" : "emoji_events", 124f);
-            M3.Button("Versetzen", m_Panel, "Versetzen", M3Button.Variant.Outlined, new Vector2(132f, -100f),
-                Versetzen, "my_location", 124f);
-            m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -136f), new Vector2(400f, 22f));
-            m_StimmeAnzeige = M3.Text("Stimme", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -158f), new Vector2(400f, 22f));
-            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Glutsturm · Kratzer · Weg · Links · Rechts · Dahin\nKopf kippen: ausweichen · Nicken: Angriff · Fackel: kurz, lang, doppelt",
-                M3Theme.Type.BodyMedium, new Vector2(0f, -190f), new Vector2(400f, 40f));
+            m_Panel = WorldUi.Panel("Kampf Panel", transform, new Vector2(440f, 480f), abstand);
+            m_Status = M3.Text("Status", m_Panel, "", M3Theme.Type.TitleMedium, new Vector2(0f, 205f), new Vector2(410f, 40f));
+            m_Meldung = M3.Text("Meldung", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, 165f), new Vector2(410f, 44f));
+            var a = m_SpielerArt.Angriffe;
+            var befehle = new[] { Befehl.Feuer, Befehl.Kratzer, Befehl.Wurf, Befehl.Spezial };
+            var symbole = new[] { "bolt", "front_hand", "sports_kabaddi", "auto_awesome" };
+            for (var i = 0; i < 4; i++)
+            {
+                var b = befehle[i];
+                M3.Button("Angriff" + i, m_Panel, a[i].Name, i == 0 ? M3Button.Variant.Filled : M3Button.Variant.Tonal,
+                    new Vector2(i % 2 == 0 ? -105f : 105f, i < 2 ? 112f : 52f), () => Ausfuehren(b, "Knopf"), symbole[i], 200f);
+            }
+            M3.Button("Ausweichen", m_Panel, "Ausweichen", M3Button.Variant.Tonal, new Vector2(-105f, -8f),
+                () => Ausfuehren(Befehl.Ausweichen, "Knopf"), "open_with", 200f);
+            M3.Button("Monster", m_Panel, "Monster wechseln", M3Button.Variant.Outlined, new Vector2(105f, -8f),
+                MonsterWechseln, "pets", 200f);
+            M3.Button("Neu", m_Panel, "Neu", M3Button.Variant.Outlined, new Vector2(-138f, -68f),
+                () => { m_Spiel?.Neustart(); MusikStarten(); }, "replay", 130f);
+            M3.Button("Modus", m_Panel, m_Arena ? "Zimmer" : "Stadion", M3Button.Variant.Filled, new Vector2(0f, -68f),
+                Umschalten, m_Arena ? "view_in_ar" : "emoji_events", 130f);
+            M3.Button("Versetzen", m_Panel, "Versetzen", M3Button.Variant.Outlined, new Vector2(138f, -68f),
+                Versetzen, "my_location", 130f);
+            m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -110f), new Vector2(420f, 22f));
+            m_StimmeAnzeige = M3.Text("Stimme", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -134f), new Vector2(420f, 22f));
+            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Schlag · Wurf · Spezial · Weg · Links · Rechts\nFackel: kurz Angriff · lang Wurf (nah) oder Spezial · doppelt Ausweichen\nKraftbalken (türkis) leer: dein Monster keucht und kann kurz nichts",
+                M3Theme.Type.BodyMedium, new Vector2(0f, -185f), new Vector2(420f, 64f));
             WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -18f, -38f);
         }
 
