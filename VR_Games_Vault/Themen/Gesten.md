@@ -15,6 +15,7 @@ Youssefs Wunsch (27.11.): keine Knöpfe, sondern Bewegungen. Auf den Gegner zeig
 ## Steuerung ab Fassung 5 (`KampfSteuerung.cs`, Tests in `KampfSteuerungTests.cs`)
 - **Stimme** (Hauptweg, wie ein Trainer): Apples Spracherkennung auf dem Gerät (`Plugins/iOS/KampfSprache.mm`, Speech-Framework, de-DE). Wörter: Feuer/Flamme, Kratzer/Kralle, Angriff/los (je nach Abstand), Weg/Ausweichen/Spring, Links, Rechts, Dahin/Lauf/Hier (zum Blickpunkt am Boden), Ran, Zurück. Der Satz wächst während der Erkennung, `KampfBefehle.Lesen` liefert jeden Befehl nur einmal und wartet beim letzten Wort, bis es fertig ist.
 - **Kopf** (Rückfall, Lagesensor fällt nie aus): Kopf schnell zur Seite kippen (14°, 70°/s) ist Ausweichen dorthin, Nicken (9° runter, 90°/s, gleich wieder hoch) ist Angriff.
+- **VR-Fackel** (Atom Lite per Bluetooth, gemeinsame Komponente `Demos/Gemeinsam/Fackel.cs`): kurz = Angriff (Feuer, nah Kratzer), lang = Glutsturm, doppelt = Ausweichen. LED orange, blitzt rot bei Treffer, weiß beim Ausweichen.
 - **Hand** bleibt zusätzlich, Sichtwinkel fürs Zeigen auf 14° gelockert.
 - Ohne Befehl hält die Echse selbst Abstand und tänzelt, angreifen tut sie nur auf Befehl.
 - Gegner fairer: Wasserstrahl 1,3 s Ansage statt 0,9, alle 3,6 s statt 2,6, dreht sich während des Angriffs nicht mehr mit (Ausweichen wirkt). Ausweichen 0,7 s unverwundbar.

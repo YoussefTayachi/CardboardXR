@@ -57,6 +57,13 @@ namespace CardboardXR.Demos.Kampf
         float m_SprachLogAb;
         TMP_Text m_StimmeAnzeige;
 
+        // VR-Fackel (Atom Lite per Bluetooth, Gemeinsam/Fackel.cs): kurz Angriff, lang Glutsturm,
+        // doppelt Ausweichen. Die LED leuchtet orange wie die Echse, rot bei Treffer, weiß beim Ausweichen.
+        static readonly Color k_FackelOrange = new(1f, 0.35f, 0.05f);
+        Gemeinsam.Fackel m_Fackel;
+        int m_LebenVorher = -1;
+        bool m_WichVorher;
+
 #if UNITY_IOS && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void KampfAudioWiedergabe();
 #endif
@@ -115,6 +122,7 @@ namespace CardboardXR.Demos.Kampf
             if (m_Arena) { m_Arena = false; core.Apply(new CoreState(true, true, true)); Boden(true); }
             if (m_EigenesOhr != null) Destroy(m_EigenesOhr);
             KampfSprache.Stoppen();
+            if (m_Fackel != null) { m_Fackel.Ereignis -= OnFackel; m_Fackel.Farbe(Color.black); m_Fackel = null; }
             Debug.Log("[Kampf] Verlassen");
         }
 
@@ -139,6 +147,38 @@ namespace CardboardXR.Demos.Kampf
             BauePanel();
             MusikStarten();
             KampfSprache.Starten();
+            FackelAn();
+        }
+
+        void FackelAn()
+        {
+            if (m_Fackel != null) return;
+            m_Fackel = Gemeinsam.Fackel.Instanz;
+            m_Fackel.Ereignis += OnFackel;
+            m_Fackel.Farbe(k_FackelOrange);
+        }
+
+        void OnFackel(Gemeinsam.FackelEreignis e)
+        {
+            if (m_Spiel == null || !m_Spiel.Laeuft || m_Spiel.Pausiert) return;
+            Ausfuehren(e switch
+            {
+                Gemeinsam.FackelEreignis.Kurz => Befehl.Angriff,
+                Gemeinsam.FackelEreignis.Lang => Befehl.Spezial,
+                Gemeinsam.FackelEreignis.Doppelt => Befehl.Ausweichen,
+                _ => Befehl.Keiner,
+            }, "Fackel");
+        }
+
+        // LED folgt dem Kampf: rot aufblitzen, wenn die Echse getroffen wird, weiß beim Ausweichen
+        void FackelLicht()
+        {
+            if (m_Fackel == null || m_Spiel == null || m_Spiel.Spieler == null) return;
+            var s = m_Spiel.Spieler;
+            if (m_LebenVorher >= 0 && s.Leben < m_LebenVorher) m_Fackel.Blitzen(Color.red, 0.35f);
+            if (s.Weicht && !m_WichVorher) m_Fackel.Blitzen(Color.white, 0.3f);
+            m_LebenVorher = s.Leben;
+            m_WichVorher = s.Weicht;
         }
 
         AudioSource Quelle(AudioClip clip, bool schleife, float laut)
@@ -241,6 +281,7 @@ namespace CardboardXR.Demos.Kampf
             Stimme();
             Kopf();
             Gesten();
+            FackelLicht();
         }
 
         // Führt einen Befehl aus, egal woher er kommt, und zeigt ihn groß über der Echse.
@@ -300,7 +341,7 @@ namespace CardboardXR.Demos.Kampf
             var erkannt = hand != null && hand.IsTracking && !hand.IsPaused;
             Messen(erkannt);
             if (m_HandAnzeige != null)
-                m_HandAnzeige.text = erkannt ? "Hand: erkannt" : "Hand: nicht im Bild";
+                m_HandAnzeige.text = (erkannt ? "Hand: erkannt" : "Hand: nicht im Bild") + (m_Fackel != null ? "   ·   " + Gemeinsam.Fackel.Text(m_Fackel.Status) : "");
             if (!m_Spiel.Laeuft || m_Spiel.Pausiert) { m_Handweg.Clear(); m_ZeigenSeit = -1f; return; }
             if (!erkannt)
             {
@@ -410,7 +451,7 @@ namespace CardboardXR.Demos.Kampf
                 Versetzen, "my_location", 124f);
             m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -136f), new Vector2(400f, 22f));
             m_StimmeAnzeige = M3.Text("Stimme", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -158f), new Vector2(400f, 22f));
-            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Glutsturm · Kratzer · Weg · Links · Rechts · Dahin\nKopf kippen: ausweichen · Nicken: angreifen",
+            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Glutsturm · Kratzer · Weg · Links · Rechts · Dahin\nKopf kippen: ausweichen · Nicken: Angriff · Fackel: kurz, lang, doppelt",
                 M3Theme.Type.BodyMedium, new Vector2(0f, -190f), new Vector2(400f, 40f));
             WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -18f, -38f);
         }
