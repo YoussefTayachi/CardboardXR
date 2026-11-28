@@ -112,7 +112,7 @@ namespace CardboardXR.Demos.Arena
         {
             m_Element = e;
             if (m_Haende != null) m_Haende.SetzeElement(e);
-            m_Eingabe.Fackel?.Farbe(DuellRegeln.Farbe(e));
+            CardboardXR.Demos.Gemeinsam.Fackel.Farbe(DuellRegeln.Farbe(e));
             var m = NeuesMenue($"{DuellRegeln.Name(e)}: gegen wen?", 300f);
             M3.Button("KI", m, "Gegen Computer", M3Button.Variant.Filled, new Vector2(0f, 60f), StarteKi, "smartphone", 360f);
             M3.Button("Erstellen", m, "Spiel im WLAN erstellen", M3Button.Variant.Tonal, new Vector2(0f, 0f), () => StarteNetz(DuellNetz.Rolle.Ersteller), "radar", 360f);
@@ -145,7 +145,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
             m_Spiel = DuellSpiel.Bauen(m_Arena.transform, m_Core.Head, m_SpielerFuss, m_GegnerFuss, m_Element, gegner, netz, ring: true);
             m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
-            m_Spiel.SpielerGetroffen += _ => { m_RandBis = Time.time + 0.35f; m_Eingabe.Fackel?.Blitzen(Color.red); };
+            m_Spiel.SpielerGetroffen += _ => { m_RandBis = Time.time + 0.35f; CardboardXR.Demos.Gemeinsam.Fackel.Blitzen(Color.red); };
             m_Spiel.Treffer += ich => m_Arena.Jubeln(ich ? 1f : 0.6f);
             m_Spiel.RundeEnde += gewonnen =>
             {
@@ -231,7 +231,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Status != null)
                 m_Status.text = $"{DuellRegeln.Name(m_Element)} gegen {DuellRegeln.Name(m_Spiel.GegnerElement)}   ·   Kraft {m_Spiel.SpielerKraft:F0}"
                                 + (m_Netz != null && !m_Netz.Verbunden ? "   ·   Verbindung weg" : "")
-                                + $"\n{CardboardXR.Demos.Gemeinsam.Fackel.Text(m_Eingabe.Fackel.Status)}";
+                                + $"\n{CardboardXR.Demos.Gemeinsam.Fackel.Zustand}";
         }
     }
 }

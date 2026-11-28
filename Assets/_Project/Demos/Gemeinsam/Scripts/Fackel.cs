@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CardboardXR.Demos.Gemeinsam
@@ -8,24 +9,37 @@ namespace CardboardXR.Demos.Gemeinsam
     // Die VR-Fackel: ein M5Stack Atom Lite in der Hand, per Bluetooth LE (Firmware in
     // Hardware/Fackel/fackel/fackel.ino). Ein Knopf, der zuverlässig auslöst, und eine LED, die die
     // Farbe zeigt. Keine Bewegungsmessung: die Richtung kommt weiter aus dem Blick oder der Hand.
-    // Für alle Spiele gemeinsam: Fackel.Instanz sucht von selbst nach der Fackel, sobald sie das erste
-    // Mal gebraucht wird, und bleibt über Szenenwechsel bestehen. Ereignisse kommen im Update auf dem
-    // Hauptfaden. Ohne iPhone (Editor) gibt es keine Verbindung; Testen nur auf dem Gerät.
-    // Logs [Fackel].
+    //
+    // Für alle Spiele gemeinsam, ganz statisch:
+    //   Fackel.Starten() / Fackel.Stoppen()
+    //   Fackel.Verbunden, Fackel.Gedrueckt, Fackel.Zustand (Text fürs Panel), Fackel.Status
+    //   Fackel.NaechstesEreignis(): 0 keins, 1 kurz, 2 lang, 3 doppelt (Warteschlange, zum Abfragen im Update)
+    //   oder die Ereignisse Fackel.Ereignis und Fackel.Knopf
+    //   Fackel.Farbe(Color), Fackel.Blitzen(Color)
+    // Im Editor gibt es keine Verbindung (leere Attrappe); Testen nur auf dem iPhone. Logs [Fackel].
     public class Fackel : MonoBehaviour
     {
-        public enum Zustand { Aus = 0, Sucht = 1, Verbindet = 2, Verbunden = 3, KeinBluetooth = 4 }
+        public enum Zustaende { Aus = 0, Sucht = 1, Verbindet = 2, Verbunden = 3, KeinBluetooth = 4 }
 
-        public event Action<FackelEreignis> Ereignis;
-        public event Action<bool> Knopf;   // true gedrückt, false losgelassen
+        public static event Action<FackelEreignis> Ereignis;
+        public static event Action<bool> Knopf;   // true gedrückt, false losgelassen
 
-        public Zustand Status { get; private set; }
-        public bool Verbunden => Status == Zustand.Verbunden;
-        public bool Gedrueckt { get; private set; }
+        public static Zustaende Status { get; private set; }
+        public static bool Verbunden => Status == Zustaende.Verbunden;
+        public static bool Gedrueckt { get; private set; }
+        public static string Zustand => Status switch
+        {
+            Zustaende.Verbunden => "Fackel verbunden",
+            Zustaende.Sucht => "Fackel wird gesucht",
+            Zustaende.Verbindet => "Fackel verbindet",
+            Zustaende.KeinBluetooth => "Bluetooth aus",
+            _ => "keine Fackel",
+        };
 
         static Fackel s_Instanz;
-        Color32 m_Farbe = new(255, 255, 255, 255);
-        Zustand m_Vorher = Zustand.Aus;
+        static Color32 s_Farbe = new(255, 255, 255, 255);
+        static readonly Queue<int> s_Warteschlange = new();
+        Zustaende m_Vorher = Zustaende.Aus;
 
 #if UNITY_IOS && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void FackelStarten();
@@ -39,46 +53,53 @@ namespace CardboardXR.Demos.Gemeinsam
         static void FackelFarbe(int r, int g, int b) { }
 #endif
 
-        public static Fackel Instanz
+        // Startet die Suche (einmal reicht, mehrfach schadet nicht). Bleibt über Szenenwechsel bestehen.
+        public static void Starten()
         {
-            get
-            {
-                if (s_Instanz != null) return s_Instanz;
-                var go = new GameObject("VR-Fackel");
-                DontDestroyOnLoad(go);
-                s_Instanz = go.AddComponent<Fackel>();
-                FackelStarten();
-                Debug.Log("[Fackel] Suche gestartet");
-                return s_Instanz;
-            }
+            if (s_Instanz != null) return;
+            var go = new GameObject("VR-Fackel");
+            DontDestroyOnLoad(go);
+            s_Instanz = go.AddComponent<Fackel>();
+            FackelStarten();
+            Debug.Log("[Fackel] Suche gestartet");
         }
 
-        // LED-Farbe der Fackel; wird nachgereicht, wenn die Fackel erst später verbunden ist.
-        public void Farbe(Color c)
+        // Hört auf zu lesen und leert die Warteschlange. Die Bluetooth-Verbindung selbst bleibt, damit ein
+        // anderes Spiel sie sofort wieder hat.
+        public static void Stoppen()
         {
-            m_Farbe = c;
-            FackelFarbe(m_Farbe.r, m_Farbe.g, m_Farbe.b);
+            if (s_Instanz != null) Destroy(s_Instanz.gameObject);
+            s_Instanz = null;
+            s_Warteschlange.Clear();
+        }
+
+        public static int NaechstesEreignis() => s_Warteschlange.Count > 0 ? s_Warteschlange.Dequeue() : 0;
+
+        // LED-Farbe; wird nachgereicht, wenn die Fackel erst später verbunden ist.
+        public static void Farbe(Color c)
+        {
+            s_Farbe = c;
+            FackelFarbe(s_Farbe.r, s_Farbe.g, s_Farbe.b);
         }
 
         // Kurz in einer anderen Farbe aufleuchten, dann zurück zur gesetzten Farbe.
-        public void Blitzen(Color c, float dauer = 0.25f)
+        public static void Blitzen(Color c, float dauer = 0.25f)
         {
-            var alt = m_Farbe;
             FackelFarbe((int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255));
-            CancelInvoke(nameof(Zurueck));
-            Invoke(nameof(Zurueck), dauer);
-            m_Farbe = alt;
+            if (s_Instanz == null) return;
+            s_Instanz.CancelInvoke(nameof(Zurueck));
+            s_Instanz.Invoke(nameof(Zurueck), dauer);
         }
 
-        void Zurueck() => FackelFarbe(m_Farbe.r, m_Farbe.g, m_Farbe.b);
+        void Zurueck() => FackelFarbe(s_Farbe.r, s_Farbe.g, s_Farbe.b);
 
         void Update()
         {
-            Status = (Zustand)FackelStatus();
+            Status = (Zustaende)FackelStatus();
             if (Status != m_Vorher)
             {
                 Debug.Log($"[Fackel] {Status}");
-                if (Status == Zustand.Verbunden) FackelFarbe(m_Farbe.r, m_Farbe.g, m_Farbe.b);
+                if (Status == Zustaende.Verbunden) FackelFarbe(s_Farbe.r, s_Farbe.g, s_Farbe.b);
                 m_Vorher = Status;
             }
             for (var i = 0; i < 16; i++)
@@ -93,18 +114,10 @@ namespace CardboardXR.Demos.Gemeinsam
                 else if (e >= 1 && e <= 3)
                 {
                     Debug.Log($"[Fackel] Ereignis {(FackelEreignis)e}");
+                    if (s_Warteschlange.Count < 32) s_Warteschlange.Enqueue(e);
                     Ereignis?.Invoke((FackelEreignis)e);
                 }
             }
         }
-
-        public static string Text(Zustand z) => z switch
-        {
-            Zustand.Verbunden => "Fackel verbunden",
-            Zustand.Sucht => "Fackel wird gesucht",
-            Zustand.Verbindet => "Fackel verbindet",
-            Zustand.KeinBluetooth => "Bluetooth aus",
-            _ => "keine Fackel",
-        };
     }
 }
