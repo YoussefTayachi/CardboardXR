@@ -15,6 +15,8 @@ tags: [vrgames/thema]
 - IPA per Webseite herunterladen geht bei iOS grundsätzlich nicht (Signatur), egal ob Netlify oder Chat.
 
 ## Bauen
+- **GitHub schaltet Workflows auf Forks ab** („Workflows on this fork have been disabled“). Dann startet kein Bau, auch kein manueller (HTTP 422). Auf der Actions-Seite „I understand my workflows, go ahead and re-enable them“.
+- Ein Commit mit `[skip ci]` im Push kann den Bau auch für Folge-Commits auslassen: nach dem Push prüfen, ob ein Lauf startet.
 - **Mehrere Sitzungen im selben Ordner:** nie `git add -A`, nur die eigenen Pfade stagen (27.11. hat die Monsterkampf-Sitzung so die halbfertige Duell-Demo mitgepusht). `C:/cxrp` ist auch geteilt: vor einem Unity-Lauf absprechen, sonst meldet Unity „Projekt gesperrt“.
 - **Core hat keinen AudioListener:** ohne einen am Kopf bleibt jede Demo stumm. Duell und Kampf hängen beim Start einen an `core.Head`, falls keiner da ist.
 - **Zwei Sitzungen im selben Ordner:** `git add -A` nimmt die halbfertigen Dateien der anderen mit. Nur eigene Pfade adden. Für Unity-Batchläufe sperrt Unity das Projekt selbst, gleichzeitige Läufe in `C:/cxrp` scheitern also sichtbar statt still.
