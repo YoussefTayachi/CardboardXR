@@ -87,8 +87,8 @@ namespace CardboardXR.Demos.Kampf
     // - Nicken: schnell runter und gleich wieder hoch, innerhalb von k_NickFenster.
     public class KopfGesten
     {
-        public const float k_NeigeWinkel = 14f;      // Grad Seitenneigung
-        public const float k_NeigeTempo = 70f;       // Grad pro Sekunde
+        public const float k_NeigeWinkel = 22f;      // Grad Seitenneigung (14 löste im Spiel 4 mal in 45 s ungewollt aus)
+        public const float k_NeigeTempo = 110f;      // Grad pro Sekunde
         public const float k_Gerade = 7f;            // darunter ist der Kopf wieder gerade
         public const float k_NickTempo = 90f;        // Grad pro Sekunde nach unten
         public const float k_NickTiefe = 9f;         // Grad, so weit mindestens runter

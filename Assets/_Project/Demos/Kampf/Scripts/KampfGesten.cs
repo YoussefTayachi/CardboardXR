@@ -18,8 +18,8 @@ namespace CardboardXR.Demos.Kampf
     // das ein Schwung.
     public static class KampfGesten
     {
-        public const float k_Tempo = 0.6f;          // m/s, ab hier ist eine Bewegung ein Schwung
-        public const float k_Weg = 0.10f;           // m, so weit muss die Hand dabei kommen
+        public const float k_Tempo = 0.75f;         // m/s, ab hier ist eine Bewegung ein Schwung
+        public const float k_Weg = 0.15f;           // m, so weit muss die Hand dabei kommen
         public const float k_Fenster = 0.45f;       // s, über diese Zeit wird die Bewegung gemessen
         public const float k_ZielWinkel = 35f;      // Grad, Fingerrichtung in 3D
         public const float k_SichtWinkel = 14f;     // Grad, Fingerspitze über dem Gegner aus Sicht der Augen

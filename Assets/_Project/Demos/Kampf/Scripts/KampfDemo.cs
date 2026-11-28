@@ -24,6 +24,7 @@ namespace CardboardXR.Demos.Kampf
         [SerializeField] AudioClip m_Musik;
 
         const float k_GestenPause = 0.6f;   // s nach einer Geste, bis die nächste zählt
+        const float k_MusikLaut = 0.3f;     // leiser als zuvor (0,5): der Lautsprecher übertönt sonst das Mikrofon
         readonly List<(float zeit, Vector3 pos)> m_Handweg = new();
         readonly Vector3[] m_Gelenke = new Vector3[21];
         float m_ZeigenSeit = -1f;
@@ -47,7 +48,7 @@ namespace CardboardXR.Demos.Kampf
         // Steuerung über Stimme und Kopf, beides stabiler als die Hand (siehe KampfSteuerung.cs)
         readonly KopfGesten m_Kopf = new();
         readonly List<Befehl> m_NeueBefehle = new();
-        int m_SprachRunde = -1, m_SprachAb;
+        int m_SprachRunde = -1, m_SprachAb, m_SprachZustandAlt = -99, m_StilleLaeufe;
         string m_SprachText = "";
         float m_SprachLogAb;
         TMP_Text m_StimmeAnzeige;
@@ -100,9 +101,9 @@ namespace CardboardXR.Demos.Kampf
             // Musik: kurzes Intro, dann nahtlose Schleife. Fehlt sie, die eigene Kampfmusik.
             var intro = Resources.Load<AudioClip>("KampfRes/KampfIntro");
             var schleife = Resources.Load<AudioClip>("KampfRes/KampfSchleife");
-            m_MusikQuelle = Quelle(intro != null ? intro : m_Musik, intro == null, 0.5f);
-            if (intro != null && schleife != null) m_SchleifeQuelle = Quelle(schleife, true, 0.5f);
-            m_PublikumQuelle = Quelle(Resources.Load<AudioClip>("KampfRes/Klang/Publikum"), true, 0.35f);
+            m_MusikQuelle = Quelle(intro != null ? intro : m_Musik, intro == null, k_MusikLaut);
+            if (intro != null && schleife != null) m_SchleifeQuelle = Quelle(schleife, true, k_MusikLaut);
+            m_PublikumQuelle = Quelle(Resources.Load<AudioClip>("KampfRes/Klang/Publikum"), true, 0.2f);
             BaueHinweis();
             Debug.Log("[Kampf] Bereit: auf den Boden schauen und pinchen, um die Arena zu setzen");
         }
@@ -330,11 +331,21 @@ namespace CardboardXR.Demos.Kampf
         void Stimme()
         {
             var zustand = KampfSprache.Zustand;
+            if (zustand != m_SprachZustandAlt)
+            {
+                Debug.Log($"[Kampf] Stimme Zustand {m_SprachZustandAlt} -> {zustand}: {KampfSprache.Beschreibung(zustand)}");
+                m_SprachZustandAlt = zustand;
+            }
             if (m_StimmeAnzeige != null)
                 m_StimmeAnzeige.text = KampfSprache.Beschreibung(zustand) + (m_LetzteGeste.Length > 0 ? "   ·   zuletzt: " + m_LetzteGeste : "");
             if (zustand != 2) return;
             var runde = KampfSprache.Runde;
-            if (runde != m_SprachRunde) { m_SprachRunde = runde; m_SprachAb = 0; m_SprachText = ""; }
+            if (runde != m_SprachRunde)
+            {
+                if (m_SprachRunde >= 0 && m_SprachText.Length == 0) m_StilleLaeufe++;
+                if (m_StilleLaeufe > 0 && m_StilleLaeufe % 5 == 0) Debug.Log($"[Kampf] Stimme: {m_StilleLaeufe} Läufe ohne ein Wort");
+                m_SprachRunde = runde; m_SprachAb = 0; m_SprachText = "";
+            }
             var text = KampfSprache.Text;
             if (text == m_SprachText) return;
             m_SprachText = text;
@@ -385,7 +396,9 @@ namespace CardboardXR.Demos.Kampf
             }
             m_HandZuletzt = t;
             System.Array.Copy(hand.Joints, m_Gelenke, m_Gelenke.Length);
-            m_Handweg.Add((t, KampfGesten.Handmitte(m_Gelenke)));
+            // Im Kopfraum messen: dreht oder geht der Spieler mit dem Handy, wandert die Hand in der
+            // Welt mit, im Kopfraum aber nicht. So löst nur ein echter Schwung der Hand aus.
+            m_Handweg.Add((t, m_Core.Head.InverseTransformPoint(KampfGesten.Handmitte(m_Gelenke))));
             while (m_Handweg.Count > 0 && t - m_Handweg[0].zeit > 0.6f) m_Handweg.RemoveAt(0);
             if (t < m_GesteGesperrtBis) return;
 
@@ -399,7 +412,10 @@ namespace CardboardXR.Demos.Kampf
             }
             else m_ZeigenSeit = -1f;
 
-            var geste = KampfGesten.Schwung(m_Handweg, m_Core.Head.right, Vector3.up);
+            // Mit verbundener Fackel steuert die Fackel. Die Hand, die sie hält, löste sonst beim
+            // Drücken Wischer aus (im Spiel 7 ungewollte Ausweicher in 45 s).
+            if (Gemeinsam.Fackel.Verbunden) return;
+            var geste = KampfGesten.Schwung(m_Handweg, Vector3.right, Vector3.up);
             if (geste != Geste.Keine) Ausloesen(geste);
         }
 
@@ -425,8 +441,8 @@ namespace CardboardXR.Demos.Kampf
                     var a = m_Handweg[0]; var b = m_Handweg[m_Handweg.Count - 1];
                     var dauer = Mathf.Max(b.zeit - a.zeit, 0.02f);
                     var weg = b.pos - a.pos;
-                    m_MaxSeitlich = Mathf.Max(m_MaxSeitlich, Mathf.Abs(Vector3.Dot(weg, m_Core.Head.right)) / dauer);
-                    m_MaxRunter = Mathf.Max(m_MaxRunter, -Vector3.Dot(weg, Vector3.up) / dauer);
+                    m_MaxSeitlich = Mathf.Max(m_MaxSeitlich, Mathf.Abs(weg.x) / dauer);
+                    m_MaxRunter = Mathf.Max(m_MaxRunter, -weg.y / dauer);
                 }
             }
             if (t - m_MessungAb < 1f) return;
