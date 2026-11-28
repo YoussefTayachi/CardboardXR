@@ -22,7 +22,7 @@ namespace CardboardXR.Demos.Kampf
         public const float k_Weg = 0.10f;           // m, so weit muss die Hand dabei kommen
         public const float k_Fenster = 0.45f;       // s, über diese Zeit wird die Bewegung gemessen
         public const float k_ZielWinkel = 35f;      // Grad, Fingerrichtung in 3D
-        public const float k_SichtWinkel = 9f;      // Grad, Fingerspitze über dem Gegner aus Sicht der Augen
+        public const float k_SichtWinkel = 14f;     // Grad, Fingerspitze über dem Gegner aus Sicht der Augen
         public const float k_ZeigenHalten = 0.15f;  // s
         public const float k_Aussetzer = 0.5f;      // s, so lange darf die Hand fehlen, ohne dass der Verlauf verfällt
 

@@ -301,3 +301,23 @@ namespace ProjectBootstrap
         }
     }
 }
+
+#if UNITY_IOS
+// Die Sprachbefehle brauchen die Erlaubnis zur Spracherkennung. Ohne diesen Text in der Info.plist
+// beendet iOS die App beim ersten Zugriff.
+static class KampfSprachRecht
+{
+    [UnityEditor.Callbacks.PostProcessBuild(210)]
+    static void Nachher(UnityEditor.BuildTarget ziel, string pfad)
+    {
+        if (ziel != UnityEditor.BuildTarget.iOS) return;
+        var plistPfad = System.IO.Path.Combine(pfad, "Info.plist");
+        var plist = new UnityEditor.iOS.Xcode.PlistDocument();
+        plist.ReadFromFile(plistPfad);
+        plist.root.SetString("NSSpeechRecognitionUsageDescription", "Im Monsterkampf gibst du deinem Monster Befehle mit der Stimme, etwa „Feuer“ oder „Ausweichen“. Die Erkennung läuft auf dem iPhone.");
+        if (!plist.root.values.ContainsKey("NSMicrophoneUsageDescription"))
+            plist.root.SetString("NSMicrophoneUsageDescription", "Im Monsterkampf hört CardboardXR auf deine Befehle.");
+        plist.WriteToFile(plistPfad);
+    }
+}
+#endif

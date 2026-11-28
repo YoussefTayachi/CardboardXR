@@ -25,14 +25,14 @@ namespace CardboardXR.Demos.Kampf
     // Die Regeln des Kampfs als reine Funktionen, damit sie ohne Gerät testbar sind.
     public static class KampfRegeln
     {
-        // Eine Arena-Einheit in Metern: Die Arena hat 6 Einheiten Radius, also 1,2 m auf dem Boden.
-        public const float k_Massstab = 0.2f;
+        // Eine Arena-Einheit in Metern im Zimmer: Die Arena hat 6 Einheiten Radius, also 1,44 m auf dem Boden.
+        public const float k_Massstab = 0.24f;
         public const float k_ArenaRadius = 6f;
 
         public static readonly Angriff Flammenwurf = new("Flammenwurf", Element.Feuer, 22, 6.5f, 28f, 0.55f, 2.2f);
         public static readonly Angriff Kratzer = new("Kratzer", Element.Normal, 12, 2.4f, 50f, 0.3f, 0.9f);
-        public static readonly Angriff Wasserstrahl = new("Wasserstrahl", Element.Wasser, 8, 7f, 22f, 0.9f, 2.6f);
-        public static readonly Angriff Panzerstoss = new("Panzerstoß", Element.Normal, 10, 2.6f, 50f, 0.5f, 1.4f);
+        public static readonly Angriff Wasserstrahl = new("Wasserstrahl", Element.Wasser, 7, 7f, 22f, 1.3f, 3.6f);
+        public static readonly Angriff Panzerstoss = new("Panzerstoß", Element.Normal, 10, 2.6f, 50f, 0.8f, 2.2f);
         public static readonly Angriff Panzerschutz = new("Panzerschutz", Element.Normal, 0, 0f, 0f, 0f, 7f);
         public static readonly Angriff Ausweichen = new("Ausweichen", Element.Normal, 0, 0f, 0f, 0f, 1.1f);
 
@@ -64,6 +64,17 @@ namespace CardboardXR.Demos.Kampf
         }
 
         // Hält einen Punkt in der runden Arena, auf dem Boden.
+        // Ausweichen quer zur Linie vom Angreifer, zu der Seite, die mehr Platz in der Arena lässt.
+        public static Vector3 AusweichSeite(Vector3 ich, Vector3 angreifer)
+        {
+            var zu = ich - angreifer; zu.y = 0f;
+            if (zu.sqrMagnitude < 1e-6f) zu = Vector3.forward;
+            var quer = Vector3.Cross(Vector3.up, zu.normalized);
+            var a = (ich + quer * 2.5f); a.y = 0f;
+            var b = (ich - quer * 2.5f); b.y = 0f;
+            return a.magnitude <= b.magnitude ? quer : -quer;
+        }
+
         public static Vector3 InArena(Vector3 punkt, float radius)
         {
             var flach = new Vector2(punkt.x, punkt.z);

@@ -33,6 +33,10 @@ namespace CardboardXR.Demos.Kampf
         float m_SollZeit;
         Transform m_Modell;
         Quaternion m_ModellRuhe;
+        Vector3 m_ModellRuhePos;
+        float m_Phase;
+        // Zeitpunkte der Körpereinlagen: Sprung beim Ausweichen, Ausholen vor dem Angriff, Vorstoß, Treffer
+        float m_SprungAb = -10f, m_AusholenAb = -10f, m_AusholenDauer = 0.5f, m_StossAb = -10f, m_TrefferAb = -10f;
         static readonly int k_Flash = Shader.PropertyToID("_FlashColor");
 
         // Beschleunigung in Arena-Einheiten pro Sekunde zum Quadrat: kurz anlaufen, kurz abbremsen
@@ -46,7 +50,8 @@ namespace CardboardXR.Demos.Kampf
                 if (r is SkinnedMeshRenderer || r is MeshRenderer) liste.Add(r);
             m_Renderer = liste.ToArray();
             m_Modell = transform.Find("Modell");
-            if (m_Modell != null) m_ModellRuhe = m_Modell.localRotation;
+            if (m_Modell != null) { m_ModellRuhe = m_Modell.localRotation; m_ModellRuhePos = m_Modell.localPosition; }
+            m_Phase = Random.value * 6.28f;
             m_Grundfarben = new Color[m_Renderer.Length];
             for (var i = 0; i < m_Renderer.Length; i++)
                 m_Grundfarben[i] = m_Renderer[i].material.HasProperty("_BaseColor") ? m_Renderer[i].material.GetColor("_BaseColor") : Color.white;
@@ -77,21 +82,30 @@ namespace CardboardXR.Demos.Kampf
         // Blickrichtung in Arena-Koordinaten
         public Vector3 Blick => transform.localRotation * Vector3.forward;
 
-        public void Ausweichen(Vector3 seite)
+        public bool Ausweichen(Vector3 seite)
         {
-            if (!KannHandeln || !Bereit(KampfRegeln.Ausweichen)) return;
+            if (!Lebt || !Bereit(KampfRegeln.Ausweichen)) return false;
             BereitAb[KampfRegeln.Ausweichen] = Time.time + KampfRegeln.Ausweichen.Abklingzeit;
-            UnverwundbarBis = Time.time + 0.45f;
+            UnverwundbarBis = Time.time + 0.7f;
             seite.y = 0f;
-            m_Schwung = seite.normalized * 11f;
+            m_Schwung = seite.normalized * 14f;
+            m_SprungAb = Time.time;
             SendMessage("Dodge", SendMessageOptions.DontRequireReceiver);
             KampfFx.Staub(transform.position, 1.4f);
             KampfKlang.Spiele("Ausweichen", transform.position, 0.7f);
             Debug.Log($"[Kampf] {Anzeigename} weicht aus");
+            return true;
         }
+
+        // Vor dem Angriff: duckt sich und zieht zurück, über die Dauer der Ansage
+        public void Ausholen(float dauer) { m_AusholenAb = Time.time; m_AusholenDauer = Mathf.Max(0.15f, dauer); }
+
+        // Im Moment des Angriffs: schnell nach vorn und wieder zurück
+        public void Vorstossen() { m_StossAb = Time.time; m_AusholenAb = -10f; }
 
         public void Treffer(int schaden)
         {
+            m_TrefferAb = Time.time;
             Leben = Mathf.Max(0, Leben - schaden);
             m_WeissBis = Time.time + 0.08f;
             m_RotBis = Time.time + 0.3f;
@@ -104,8 +118,40 @@ namespace CardboardXR.Demos.Kampf
         {
             Leben = MaxLeben; BereitAb.Clear(); BeschaeftigtBis = 0f; UnverwundbarBis = 0f; PanzerBis = 0f;
             m_Schwung = Vector3.zero; m_Geschw = Vector3.zero; m_Soll = Vector3.zero;
+            m_SprungAb = m_AusholenAb = m_StossAb = m_TrefferAb = -10f;
             transform.localPosition = pos;
             transform.localRotation = Quaternion.Euler(0f, blickGrad, 0f);
+        }
+
+        // Körpereinlagen, die die Figur lebendig machen, zusammengerechnet: Versatz in Arena-Einheiten
+        // (z nach vorn), Nicken in Grad (positiv nach vorn), Atmen als Höhenfaktor.
+        (Vector3 versatz, float nick, float atem) Einlagen()
+        {
+            var t = Time.time;
+            var v = Vector3.zero;
+            var nick = 0f;
+            var lauf = Mathf.Clamp01(m_Geschw.magnitude / Mathf.Max(Tempo, 0.1f));
+            // Sprung zur Seite beim Ausweichen
+            var ps = (t - m_SprungAb) / 0.4f;
+            if (ps >= 0f && ps < 1f) { v.y += Mathf.Sin(ps * Mathf.PI) * 0.9f; nick -= Mathf.Sin(ps * Mathf.PI) * 10f; }
+            // Ausholen: Spannung baut sich auf, die Figur geht tief und zittert am Ende leicht
+            var pa = (t - m_AusholenAb) / m_AusholenDauer;
+            if (pa >= 0f && pa < 1.1f)
+            {
+                var e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(pa * 1.5f));
+                v.z -= 0.35f * e; v.y -= 0.15f * e; nick -= 9f * e;
+                v.x += Mathf.Sin(t * 60f) * 0.03f * e;
+            }
+            // Vorstoß: schnell nach vorn, langsam zurück
+            var pv = (t - m_StossAb) / 0.45f;
+            if (pv >= 0f && pv < 1f) { var e = pv < 0.15f ? pv / 0.15f : 1f - (pv - 0.15f) / 0.85f; v.z += 0.7f * e; nick += 14f * e; }
+            // Treffer: nach hinten geworfen
+            var pt = (t - m_TrefferAb) / 0.45f;
+            if (pt >= 0f && pt < 1f) { var e = (1f - pt) * (1f - pt); nick -= 22f * e; v.y += 0.2f * e; v.z -= 0.3f * e; }
+            // Hüpfen im Lauftakt, Atmen im Stand
+            v.y += Mathf.Abs(Mathf.Sin(t * 10f + m_Phase)) * 0.14f * lauf;
+            var atem = 1f + Mathf.Sin(t * 2.2f + m_Phase) * 0.02f * (1f - lauf);
+            return (v, nick, atem);
         }
 
         void Update()
@@ -124,8 +170,11 @@ namespace CardboardXR.Demos.Kampf
                 var lokal = Quaternion.Inverse(transform.localRotation) * gesamt;
                 var vor = Mathf.Clamp(lokal.z * 2.2f, -12f, 12f);
                 var seit = Mathf.Clamp(-lokal.x * 2.5f, -20f, 20f);
-                var ziel = m_ModellRuhe * Quaternion.Euler(vor, 0f, seit);
-                m_Modell.localRotation = Quaternion.Slerp(m_Modell.localRotation, ziel, 10f * dt);
+                var (versatz, nick, atem) = Einlagen();
+                var ziel = m_ModellRuhe * Quaternion.Euler(vor + nick, 0f, seit);
+                m_Modell.localRotation = Quaternion.Slerp(m_Modell.localRotation, ziel, 14f * dt);
+                m_Modell.localPosition = Vector3.Lerp(m_Modell.localPosition, m_ModellRuhePos + versatz, 20f * dt);
+                m_Modell.localScale = new Vector3(m_Modell.localScale.x, m_Modell.localScale.x * atem, m_Modell.localScale.z);
             }
 
             // Staub unter den Füßen beim schnellen Laufen
@@ -217,6 +266,10 @@ namespace CardboardXR.Demos.Kampf
             Debug.Log($"[Kampf] Animationen an {name}: {m_Anim.GetClipCount()}");
         }
 
+        bool m_Laeuft;
+        float m_Tempo;
+        string m_Einlage;   // gerade laufende Einlage (Angriff, Treffer, Ausweichen)
+
         void Update()
         {
             if (m_Anim == null) return;
@@ -224,22 +277,33 @@ namespace CardboardXR.Demos.Kampf
             var dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var v = (transform.localPosition - m_Letzte) / dt; v.y = 0f;
             m_Letzte = transform.localPosition;
-            var tempo = v.magnitude;
-            if (m_Laufen == null || m_Idle == null) return;
-            if (tempo > 0.6f)
+            // Tempo geglättet, sonst flackert der Wechsel zwischen Stehen und Laufen
+            m_Tempo = Mathf.Lerp(m_Tempo, v.magnitude, 1f - Mathf.Exp(-10f * dt));
+
+            // Einlage vor dem Ende weich ausblenden statt hart abbrechen
+            if (m_Einlage != null)
             {
-                m_Anim.CrossFade(m_Laufen, 0.15f);
-                m_Anim[m_Laufen].speed = Mathf.Clamp(tempo / 3.5f, 0.7f, 1.6f);
+                var s = m_Anim[m_Einlage];
+                if (s.time >= s.length - 0.2f || !m_Anim.IsPlaying(m_Einlage)) { m_Anim.Blend(m_Einlage, 0f, 0.2f); m_Einlage = null; }
             }
-            else m_Anim.CrossFade(m_Idle, 0.25f);
+
+            if (m_Laufen == null || m_Idle == null) return;
+            // Umschalten mit Abstand zwischen den Schwellen (Hysterese)
+            if (!m_Laeuft && m_Tempo > 0.9f) { m_Laeuft = true; m_Anim.CrossFade(m_Laufen, 0.25f); }
+            else if (m_Laeuft && m_Tempo < 0.45f) { m_Laeuft = false; m_Anim.CrossFade(m_Idle, 0.35f); }
+            if (m_Laeuft) m_Anim[m_Laufen].speed = Mathf.Clamp(m_Tempo / 3.5f, 0.6f, 1.7f);
         }
 
         void Spielen(string clip, float tempo = 1f)
         {
             if (m_Anim == null || clip == null) return;
-            m_Anim[clip].speed = tempo;
-            m_Anim.Stop(clip);
-            m_Anim.CrossFade(clip, 0.06f);
+            if (m_Einlage != null && m_Einlage != clip) m_Anim.Blend(m_Einlage, 0f, 0.1f);
+            var s = m_Anim[clip];
+            s.speed = tempo;
+            s.time = 0f;
+            s.wrapMode = WrapMode.ClampForever;
+            m_Anim.Blend(clip, 1f, 0.1f);
+            m_Einlage = clip;
         }
 
         // Aufrufe per SendMessage

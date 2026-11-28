@@ -39,7 +39,8 @@ namespace CardboardXR.Demos.Kampf
         AudioSource m_MusikQuelle, m_SchleifeQuelle, m_PublikumQuelle;
         Transform m_Anker, m_StadionAnker;
         bool m_Arena;
-        const float k_StadionMassstab = 0.55f;
+        const float k_StadionMassstab = 0.75f;   // Monster rund 1,4 m groß
+        const float k_StadionStand = 6.8f;       // du stehst knapp hinter dem Kampfkreis (Radius 6)
         AudioListener m_EigenesOhr;
 
         // Messwerte für das Protokoll, jede Sekunde eine Zeile, damit sich die Gesten an echte
@@ -47,6 +48,14 @@ namespace CardboardXR.Demos.Kampf
         float m_MessungAb;
         int m_BilderGesamt, m_BilderMitHand, m_Zeigehaende;
         float m_MaxSeitlich, m_MaxRunter, m_MinSichtWinkel = 999f;
+
+        // Steuerung über Stimme und Kopf, beides stabiler als die Hand (siehe KampfSteuerung.cs)
+        readonly KopfGesten m_Kopf = new();
+        readonly List<Befehl> m_NeueBefehle = new();
+        int m_SprachRunde = -1, m_SprachAb;
+        string m_SprachText = "";
+        float m_SprachLogAb;
+        TMP_Text m_StimmeAnzeige;
 
 #if UNITY_IOS && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void KampfAudioWiedergabe();
@@ -105,6 +114,7 @@ namespace CardboardXR.Demos.Kampf
             if (m_StadionAnker != null) Destroy(m_StadionAnker.gameObject);
             if (m_Arena) { m_Arena = false; core.Apply(new CoreState(true, true, true)); Boden(true); }
             if (m_EigenesOhr != null) Destroy(m_EigenesOhr);
+            KampfSprache.Stoppen();
             Debug.Log("[Kampf] Verlassen");
         }
 
@@ -128,6 +138,7 @@ namespace CardboardXR.Demos.Kampf
             m_Hinweis = null;
             BauePanel();
             MusikStarten();
+            KampfSprache.Starten();
         }
 
         AudioSource Quelle(AudioClip clip, bool schleife, float laut)
@@ -177,7 +188,7 @@ namespace CardboardXR.Demos.Kampf
                 vor.Normalize();
                 var fuss = new Vector3(kopf.position.x, m_Anker.position.y, kopf.position.z);
                 if (m_StadionAnker == null) m_StadionAnker = new GameObject("Stadion Anker").transform;
-                m_StadionAnker.SetPositionAndRotation(fuss + vor * (7.6f * k_StadionMassstab), Quaternion.LookRotation(-vor, Vector3.up));
+                m_StadionAnker.SetPositionAndRotation(fuss + vor * (k_StadionStand * k_StadionMassstab), Quaternion.LookRotation(-vor, Vector3.up));
                 m_Core.Apply(new CoreState(true, false, true));
                 Boden(false);
                 SpielBauen(m_StadionAnker, k_StadionMassstab, true);
@@ -227,7 +238,57 @@ namespace CardboardXR.Demos.Kampf
             var s = m_Spiel.Spieler;
             var g = m_Spiel.Gegner;
             m_Status.text = $"Echse {s.Leben}   ·   Schildkröte {g.Leben}";
+            Stimme();
+            Kopf();
             Gesten();
+        }
+
+        // Führt einen Befehl aus, egal woher er kommt, und zeigt ihn groß über der Echse.
+        void Ausfuehren(Befehl b, string quelle)
+        {
+            if (m_Spiel == null) return;
+            var kopf = m_Core.Head;
+            Vector3? punkt = null;
+            if (KampfRegeln.BodenPunkt(new Ray(kopf.position, kopf.forward), m_Spiel.transform.position.y, out var p)) punkt = p;
+            var rechts = Vector3.ProjectOnPlane(kopf.right, Vector3.up).normalized;
+            var text = m_Spiel.Befehlen(b, punkt, rechts);
+            Debug.Log($"[Kampf] Befehl {b} von {quelle}: {(text ?? "geht gerade nicht")}");
+            if (text == null) return;
+            m_Spiel.Ruf(text);
+            m_LetzteGeste = $"{text} ({quelle})";
+        }
+
+        // Liest neue Befehlswörter aus der Spracherkennung.
+        void Stimme()
+        {
+            var zustand = KampfSprache.Zustand;
+            if (m_StimmeAnzeige != null)
+                m_StimmeAnzeige.text = KampfSprache.Beschreibung(zustand) + (m_LetzteGeste.Length > 0 ? "   ·   zuletzt: " + m_LetzteGeste : "");
+            if (zustand != 2) return;
+            var runde = KampfSprache.Runde;
+            if (runde != m_SprachRunde) { m_SprachRunde = runde; m_SprachAb = 0; m_SprachText = ""; }
+            var text = KampfSprache.Text;
+            if (text == m_SprachText) return;
+            m_SprachText = text;
+            m_NeueBefehle.Clear();
+            m_SprachAb = KampfBefehle.Lesen(text, m_SprachAb, m_NeueBefehle);
+            if (m_NeueBefehle.Count > 0 || Time.time >= m_SprachLogAb)
+            {
+                m_SprachLogAb = Time.time + 1f;
+                Debug.Log($"[Kampf] Stimme hört: '{text}'");
+            }
+            if (!m_Spiel.Laeuft || m_Spiel.Pausiert) return;
+            foreach (var b in m_NeueBefehle) Ausfuehren(b, "Stimme");
+        }
+
+        // Kopf zur Seite kippen: ausweichen in diese Richtung. Nicken: angreifen.
+        void Kopf()
+        {
+            var g = m_Kopf.Schritt(Time.time, m_Core.Head.rotation);
+            if (g == KopfGeste.Keine) return;
+            Debug.Log($"[Kampf] Kopfgeste {g}, Neigung {m_Kopf.LetzteNeigung:F0}, Nick {m_Kopf.LetzterNick:F0}");
+            if (!m_Spiel.Laeuft || m_Spiel.Pausiert) return;
+            Ausfuehren(g == KopfGeste.NeigenLinks ? Befehl.Links : g == KopfGeste.NeigenRechts ? Befehl.Rechts : Befehl.Angriff, "Kopf");
         }
 
         // Liest die Hand und löst bei einer erkannten Geste den passenden Angriff aus. Geht die Hand
@@ -239,7 +300,7 @@ namespace CardboardXR.Demos.Kampf
             var erkannt = hand != null && hand.IsTracking && !hand.IsPaused;
             Messen(erkannt);
             if (m_HandAnzeige != null)
-                m_HandAnzeige.text = (erkannt ? "Hand erkannt" : "Keine Hand") + (m_LetzteGeste.Length > 0 ? "   ·   zuletzt: " + m_LetzteGeste : "");
+                m_HandAnzeige.text = erkannt ? "Hand: erkannt" : "Hand: nicht im Bild";
             if (!m_Spiel.Laeuft || m_Spiel.Pausiert) { m_Handweg.Clear(); m_ZeigenSeit = -1f; return; }
             if (!erkannt)
             {
@@ -306,24 +367,17 @@ namespace CardboardXR.Demos.Kampf
         void Ausloesen(Geste geste)
         {
             m_GesteGesperrtBis = Time.time + k_GestenPause;
-            m_Handweg.Clear(); m_ZeigenSeit = -1f;
-            var rechts = m_Core.Head.right;
-            switch (geste)
-            {
-                case Geste.Zeigen: m_Spiel.Angreifen(KampfRegeln.Flammenwurf); break;
-                case Geste.Kratzen: m_Spiel.Angreifen(KampfRegeln.Kratzer); break;
-                case Geste.WischenRechts: m_Spiel.SpielerWeicht(rechts); break;
-                case Geste.WischenLinks: m_Spiel.SpielerWeicht(-rechts); break;
-            }
-            m_LetzteGeste = geste switch
-            {
-                Geste.Zeigen => "Flammenwurf",
-                Geste.Kratzen => "Kratzer",
-                Geste.WischenRechts => "Ausweichen rechts",
-                Geste.WischenLinks => "Ausweichen links",
-                _ => "",
-            };
+            m_Handweg.Clear();
+            m_ZeigenSeit = -1f;
             Debug.Log($"[Kampf] Geste {geste}");
+            Ausfuehren(geste switch
+            {
+                Geste.Zeigen => Befehl.Feuer,
+                Geste.Kratzen => Befehl.Kratzer,
+                Geste.WischenRechts => Befehl.Rechts,
+                Geste.WischenLinks => Befehl.Links,
+                _ => Befehl.Keiner,
+            }, "Hand");
         }
 
         void BaueHinweis()
@@ -339,7 +393,7 @@ namespace CardboardXR.Demos.Kampf
         void BauePanel()
         {
             const float abstand = 1.3f;
-            m_Panel = WorldUi.Panel("Kampf Panel", transform, new Vector2(420f, 380f), abstand);
+            m_Panel = WorldUi.Panel("Kampf Panel", transform, new Vector2(420f, 420f), abstand);
             m_Status = M3.Text("Status", m_Panel, "", M3Theme.Type.TitleMedium, new Vector2(0f, 130f), new Vector2(390f, 40f));
             m_Meldung = M3.Text("Meldung", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, 88f), new Vector2(390f, 44f));
             M3.Button("Flammenwurf", m_Panel, "Flammenwurf", M3Button.Variant.Filled, new Vector2(-100f, 32f),
@@ -354,9 +408,10 @@ namespace CardboardXR.Demos.Kampf
                 Umschalten, m_Arena ? "view_in_ar" : "emoji_events", 124f);
             M3.Button("Versetzen", m_Panel, "Versetzen", M3Button.Variant.Outlined, new Vector2(132f, -100f),
                 Versetzen, "my_location", 124f);
-            m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -138f), new Vector2(400f, 24f));
-            M3.Text("Tipp", m_Panel, "Zeigen: Flamme · Kratzen: Kratzer · Wischen: Ausweichen\nPinch auf die Arena: laufen",
-                M3Theme.Type.BodyMedium, new Vector2(0f, -168f), new Vector2(400f, 40f));
+            m_HandAnzeige = M3.Text("Hand", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -136f), new Vector2(400f, 22f));
+            m_StimmeAnzeige = M3.Text("Stimme", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -158f), new Vector2(400f, 22f));
+            M3.Text("Tipp", m_Panel, "Rufe: Feuer · Kratzer · Weg · Links · Rechts · Dahin · Ran\nKopf kippen: ausweichen · Nicken: angreifen",
+                M3Theme.Type.BodyMedium, new Vector2(0f, -190f), new Vector2(400f, 40f));
             WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -18f, -38f);
         }
 
@@ -369,7 +424,7 @@ namespace CardboardXR.Demos.Kampf
             m_Core.Placer.RemoveAll();
             m_Core.Placer.ObjectPrefab = m_ArenaAnker;
             if (m_Panel != null) Destroy(m_Panel.gameObject);
-            m_Panel = null; m_Status = null; m_Meldung = null; m_HandAnzeige = null;
+            m_Panel = null; m_Status = null; m_Meldung = null; m_HandAnzeige = null; m_StimmeAnzeige = null;
             MusikStoppen();
             BaueHinweis();
             Debug.Log("[Kampf] Arena wird versetzt");

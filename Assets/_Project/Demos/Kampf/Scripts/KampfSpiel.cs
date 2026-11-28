@@ -23,6 +23,7 @@ namespace CardboardXR.Demos.Kampf
 
         Vector3? m_Ziel;
         float m_GegnerDenktAb;
+        float m_FreiAb;            // bis dahin bleibt die Echse, wo sie hingeschickt wurde
         readonly List<(Transform t, TMP_Text text, float geboren, Color farbe)> m_Zahlen = new();
         readonly Dictionary<Kreatur, (Transform balken, Transform fuellung, Renderer fuellRenderer)> m_Balken = new();
 
@@ -153,6 +154,40 @@ namespace CardboardXR.Demos.Kampf
             m_Ziel = KampfRegeln.InArena(lokal, KampfRegeln.k_ArenaRadius);
         }
 
+        // Ein Befehl des Spielers (Stimme, Kopf oder Hand). blickPunkt: wo der Blick den Boden trifft,
+        // rechts: rechts aus Sicht des Spielers (Weltrichtung). Gibt den Text für die Anzeige zurück.
+        public string Befehlen(Befehl b, Vector3? blickPunkt, Vector3 rechts)
+        {
+            if (!Laeuft || Pausiert || Spieler == null) return null;
+            var abstand = Vector3.Distance(Spieler.Pos, Gegner.Pos);
+            switch (b)
+            {
+                case Befehl.Feuer: return Versuche(Spieler, KampfRegeln.Flammenwurf) ? "Flammenwurf!" : null;
+                case Befehl.Kratzer:
+                    // Zu weit weg: erst hinlaufen, dann kratzen
+                    if (abstand > KampfRegeln.Kratzer.Reichweite - 0.3f) { m_KratzenNachLauf = true; m_Ziel = Gegner.Pos + (Spieler.Pos - Gegner.Pos).normalized * 1.6f; m_FreiAb = Time.time + 3f; return "Kratzer!"; }
+                    return Versuche(Spieler, KampfRegeln.Kratzer) ? "Kratzer!" : null;
+                case Befehl.Angriff:
+                    return Befehlen(abstand <= KampfRegeln.Kratzer.Reichweite ? Befehl.Kratzer : Befehl.Feuer, blickPunkt, rechts);
+                case Befehl.Ausweichen: return SpielerWeicht() ? "Ausweichen!" : null;
+                case Befehl.Links: return SpielerWeicht(-rechts) ? "Links!" : null;
+                case Befehl.Rechts: return SpielerWeicht(rechts) ? "Rechts!" : null;
+                case Befehl.Dahin:
+                    if (!blickPunkt.HasValue || !Trifft(blickPunkt.Value)) return null;
+                    LaufeZu(blickPunkt.Value); m_FreiAb = Time.time + 2.5f; return "Dahin!";
+                case Befehl.Ran:
+                    m_Ziel = Gegner.Pos + (Spieler.Pos - Gegner.Pos).normalized * 1.8f; m_FreiAb = Time.time + 2.5f; return "Ran!";
+                case Befehl.Zurueck:
+                    m_Ziel = KampfRegeln.InArena(Spieler.Pos + (Spieler.Pos - Gegner.Pos).normalized * 3f, KampfRegeln.k_ArenaRadius - 0.5f); m_FreiAb = Time.time + 2.5f; return "Zurück!";
+            }
+            return null;
+        }
+
+        bool m_KratzenNachLauf;
+
+        // Große Ansage über der eigenen Figur, wenn ein Befehl ankommt (wie ein Trainer-Ruf im Anime)
+        public void Ruf(string text) => Zahl(Spieler, text, new Color(1f, 0.75f, 0.3f), 0.8f, 3.2f);
+
         public bool Trifft(Vector3 welt)
         {
             var lokal = transform.InverseTransformPoint(welt); lokal.y = 0f;
@@ -162,18 +197,15 @@ namespace CardboardXR.Demos.Kampf
         public void Angreifen(Angriff a) => Versuche(Spieler, a);
 
         // Ausweichen in eine Richtung aus Sicht des Betrachters (Weltrichtung, etwa Kopf rechts).
-        public void SpielerWeicht(Vector3 weltRichtung)
+        public bool SpielerWeicht(Vector3 weltRichtung)
         {
             var lokal = transform.InverseTransformDirection(weltRichtung); lokal.y = 0f;
-            if (lokal.sqrMagnitude < 1e-6f) { SpielerWeicht(); return; }
-            Spieler.Ausweichen(lokal);
+            if (lokal.sqrMagnitude < 1e-6f) return SpielerWeicht();
+            return Spieler.Ausweichen(lokal);
         }
 
-        public void SpielerWeicht()
-        {
-            var seite = Spieler.transform.localRotation * (Random.value < 0.5f ? Vector3.right : Vector3.left);
-            Spieler.Ausweichen(seite);
-        }
+        // Ohne Richtung: quer zum Gegner, zur Seite mit mehr Platz
+        public bool SpielerWeicht() => Spieler.Ausweichen(KampfRegeln.AusweichSeite(Spieler.Pos, Gegner.Pos));
 
         void Update()
         {
@@ -185,9 +217,14 @@ namespace CardboardXR.Demos.Kampf
             if (m_Ziel.HasValue && Spieler.KannHandeln)
             {
                 var weg = m_Ziel.Value - Spieler.Pos; weg.y = 0f;
-                if (weg.magnitude < 0.3f) m_Ziel = null;
+                if (weg.magnitude < 0.3f)
+                {
+                    m_Ziel = null;
+                    if (m_KratzenNachLauf) { m_KratzenNachLauf = false; Versuche(Spieler, KampfRegeln.Kratzer); }
+                }
                 else Spieler.Laufen(weg, dt);
             }
+            else if (!m_Ziel.HasValue && Spieler.KannHandeln && Time.time >= m_FreiAb) SelbstStellen(dt);
             Spieler.ZumGegnerDrehen(8f, dt);
             Gegnerzug(dt);
 
@@ -202,10 +239,23 @@ namespace CardboardXR.Demos.Kampf
             }
         }
 
+        // Ohne Befehl hält die Echse von selbst einen guten Abstand und tänzelt seitlich, wie ein
+        // Kämpfer, der auf den nächsten Befehl wartet. Angreifen tut sie nie von selbst.
+        void SelbstStellen(float dt)
+        {
+            var abstand = Vector3.Distance(Spieler.Pos, Gegner.Pos);
+            var zuGegner = (Gegner.Pos - Spieler.Pos).normalized;
+            var seitlich = Vector3.Cross(Vector3.up, zuGegner) * Mathf.Sin(Time.time * 0.9f + 1.3f);
+            if (abstand > 6.5f) Spieler.Laufen(zuGegner + seitlich * 0.3f, dt);
+            else if (abstand < 3.2f) Spieler.Laufen(-zuGegner + seitlich * 0.5f, dt);
+            else if (Mathf.Abs(Mathf.Sin(Time.time * 0.45f)) > 0.55f) Spieler.Laufen(seitlich * 0.45f, dt);
+        }
+
         void Gegnerzug(float dt)
         {
-            Gegner.ZumGegnerDrehen(5f, dt);
+            // Während des eigenen Angriffs bleibt die Richtung fest, sonst lässt sich nicht ausweichen
             if (!Gegner.KannHandeln) return;
+            Gegner.ZumGegnerDrehen(5f, dt);
             var abstand = Vector3.Distance(Gegner.Pos, Spieler.Pos);
             var zuSpieler = (Spieler.Pos - Gegner.Pos).normalized;
             var seitlich = Vector3.Cross(Vector3.up, zuSpieler) * Mathf.Sin(Time.time * 0.7f);
@@ -214,7 +264,7 @@ namespace CardboardXR.Demos.Kampf
             else Gegner.Laufen(seitlich * 0.6f, dt);
 
             if (Time.time < m_GegnerDenktAb) return;
-            m_GegnerDenktAb = Time.time + Random.Range(0.4f, 0.9f);
+            m_GegnerDenktAb = Time.time + Random.Range(0.9f, 1.8f);
             if (Gegner.Bereit(KampfRegeln.Panzerschutz) && Gegner.Leben < 60 && Random.value < 0.35f)
             {
                 Gegner.BereitAb[KampfRegeln.Panzerschutz] = Time.time + KampfRegeln.Panzerschutz.Abklingzeit;
@@ -228,9 +278,9 @@ namespace CardboardXR.Demos.Kampf
             if (abstand < KampfRegeln.Wasserstrahl.Reichweite && Gegner.Bereit(KampfRegeln.Wasserstrahl)) Versuche(Gegner, KampfRegeln.Wasserstrahl);
         }
 
-        void Versuche(Kreatur a, Angriff m)
+        bool Versuche(Kreatur a, Angriff m)
         {
-            if (!Laeuft || Pausiert || !a.KannHandeln || !a.Bereit(m)) return;
+            if (!Laeuft || Pausiert || !a.KannHandeln || !a.Bereit(m)) return false;
             a.BereitAb[m] = Time.time + m.Abklingzeit;
             a.BeschaeftigtBis = Time.time + m.Ansage + 0.25f;
             a.SendMessage("Attack", m.Ansage, SendMessageOptions.DontRequireReceiver);
@@ -238,10 +288,12 @@ namespace CardboardXR.Demos.Kampf
             Melden($"{a.Anzeigename} setzt {m.Name} ein!");
             Debug.Log($"[Kampf] {a.Anzeigename}: {m.Name}");
             StartCoroutine(Ablauf(a, m));
+            return true;
         }
 
         IEnumerator Ablauf(Kreatur a, Angriff m)
         {
+            a.Ausholen(m.Ansage);
             var ansage = KampfFx.Ansage(a.transform, m);
             var laden = KampfFx.Aufladen(a.Maul, m.Typ, m.Ansage);
             yield return new WaitForSeconds(m.Ansage);
@@ -249,6 +301,7 @@ namespace CardboardXR.Demos.Kampf
             if (laden != null) Destroy(laden);
             if (!a.Lebt || !Laeuft) yield break;
 
+            a.Vorstossen();
             if (m.Typ == Element.Feuer) KampfFx.Flammenwurf(a.Maul, m.Reichweite);
             else if (m.Typ == Element.Wasser) KampfFx.Wasserstrahl(a.Maul, m.Reichweite);
             else { KampfFx.Krallen(a.transform); a.transform.localPosition += a.Blick * 0.6f; }
@@ -256,7 +309,7 @@ namespace CardboardXR.Demos.Kampf
             yield return new WaitForSeconds(m.Typ == Element.Normal ? 0.05f : 0.25f);
             var t = a.Gegner;
             if (!KampfRegeln.InReichweite(a.Pos, a.Blick, t.Pos, m.Reichweite, m.KegelGrad)) { Zahl(t, "Daneben!", Color.white); KampfFx.Staub(t.transform.position, 1f); yield break; }
-            if (t.Weicht) { Zahl(t, "Ausgewichen!", new Color(0.7f, 1f, 0.7f)); Debug.Log($"[Kampf] {t.Anzeigename} ausgewichen"); yield break; }
+            if (t.Weicht) { Zahl(t, "AUSGEWICHEN!", new Color(0.6f, 1f, 0.75f), 1.3f, 3.6f); if (Stadion != null) Stadion.Jubeln(0.9f); Debug.Log($"[Kampf] {t.Anzeigename} ausgewichen"); yield break; }
 
             var wirkung = KampfRegeln.Wirkung(m.Typ, t.Typ);
             var voll = Random.value < 0.1f;
@@ -273,22 +326,26 @@ namespace CardboardXR.Demos.Kampf
             if (Stadion != null) Stadion.Jubeln(stark ? 1f : 0.6f);
             if (GegnerTrainer != null) { if (t == Gegner) GegnerTrainer.Getroffen(); else GegnerTrainer.Freuen(); }
             var farbe = wirkung > 1f ? new Color(1f, 0.9f, 0.2f) : wirkung < 1f ? new Color(0.75f, 0.75f, 0.75f) : Color.white;
-            Zahl(t, "-" + schaden + (voll ? " Volltreffer!" : ""), farbe);
+            Zahl(t, "-" + schaden, farbe, stark ? 1.4f : 1f);
+            if (voll) Zahl(t, "VOLLTREFFER!", new Color(1f, 0.45f, 0.2f), 1.5f, 4.4f);
+            else if (wirkung > 1f) Zahl(t, "SEHR EFFEKTIV!", new Color(1f, 0.9f, 0.2f), 1.4f, 4.4f);
             if (wirkung > 1f) Melden("Das ist sehr effektiv!");
             else if (wirkung < 1f) Melden("Das ist nicht sehr effektiv ...");
             Debug.Log($"[Kampf] {t.Anzeigename} trifft es mit {schaden}, Leben {t.Leben}");
         }
 
-        void Zahl(Kreatur k, string text, Color farbe)
+        void Zahl(Kreatur k, string text, Color farbe, float groesse = 1f, float hoehe = 3f)
         {
             var go = new GameObject("Zahl");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = k.Pos + Vector3.up * (k.IstSpieler ? 3.1f : 3f);
+            go.transform.localPosition = k.Pos + Vector3.up * hoehe;
             var tmp = go.AddComponent<TextMeshPro>();
             var assets = M3Assets.Instance;
             if (assets != null && assets.Medium != null) tmp.font = assets.Medium;
             tmp.text = text;
-            tmp.fontSize = 7.5f;
+            tmp.fontSize = 7.5f * groesse;
+            tmp.outlineWidth = 0.18f;
+            tmp.outlineColor = new Color32(20, 10, 30, 255);
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
