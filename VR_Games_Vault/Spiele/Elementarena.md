@@ -14,6 +14,15 @@ Demo `Arena` (Katalog-Id `arena`, Index 7), Ordner `Assets/_Project/Demos/Arena/
 - Du stehst am Startpunkt, Gegner 6 m vor dir. Ausweichen nur körperlich im Zimmer (Arena bewegt sich nicht, gegen Schwindel). Ohne Kamerabild: Platz schaffen.
 - Menü: Element wählen, dann gegen Computer, Spiel im WLAN erstellen oder beitreten.
 
+## Stand 28.11. mittags (Commit 4a24c39)
+Rückmeldung nach dem ersten Spiel: Arena besser, aber Handtracking unruhig, Hand als komisches Muster, alles passiert zu schnell hintereinander, nichts sticht heraus, keine Musik.
+- **Hand:** eigene Anzeige `DuellHaende` (Kapsel-Finger, Handfläche, Umriss, Elementleuchten) ersetzt die Gelenkpunkte von Core, geglättet, 0,35 s Halten bei Aussetzern.
+- **Rahmen:** `DuellRahmen` zeigt das Kamerablickfeld (68 x 42 Grad) 0,6 m vor den Augen, hell am Rand oder nach Verlust.
+- **Zwei Hände:** Schnittstelle `IHandQuelle`, Gesten je Hand. Core liefert heute eine Hand (ein Durchgang des Hand-Modells pro Bild). Für zwei braucht `HandTracker` einen zweiten Bereich und Durchgang, rund doppelte Rechenzeit. Offen.
+- **Angriffe stechen heraus:** Ruf mit Namen, große Techniken mit Zeitlupe 0,16 s, Wusch, große Druckwelle; Gegner lädt 1 s sichtbar auf. Tempo rund 25 % langsamer.
+- **Musik:** Arena „Blackmoor Ninjas“ (Matthew Pablo, CC-BY 3.0, Nennung im Menü), Zimmer „JRPG Battle Loop“ (HydroGene, CC0). Ohne Gesang, damit das Mikrofon keine Schnipser hört.
+- **Arena:** Runenkreise, Feuerschalen, Glut in der Luft, Mond, Feuerwerk beim K.O. Rund 370.000 Dreiecke, 12 Lichter: Bildrate im Log prüfen.
+
 ## Elemente und Techniken (`DuellRegeln`)
 | Element | Technik | Bewegung | Art |
 |---|---|---|---|
