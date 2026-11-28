@@ -48,6 +48,10 @@ tags: [vrgames/thema]
 - Additives Feuer auf hellem Grund wirkt blass, Alpha mit sattem Orange plus additivem Kern sieht nach Feuer aus.
 - Bildfiguren (Billboards) reichen für einen Prototyp, in Mixed Reality (herumgehen) sind sie zu flach.
 - Gesten: Verlauf nicht bei jedem Tracking-Aussetzer löschen, schnelle Bewegungen verlieren die Hand. Zeigen über die Sichtlinie (Auge, Fingerspitze, Ziel) messen, nicht über die geschätzte 3D-Fingerrichtung.
+- **Selbstgebaute Netze schwarz:** geteilte Eckpunkte mit gemischter Windung, die Normalen heben sich auf. Jedes Viereck einzeln mit vorgegebener Soll-Normale bauen und danach ausrichten.
+- Lichthöfe und Ringe auf Quads mit URP Unlit additiv, nicht mit dem Partikel-Shader: der braucht Vertexfarben, die ein Quad nicht hat.
+- Am PC prüfen ohne iPhone: in der Prüfkopie `C:/cxk` rendert `Assets/Editor/KampfVorschau.cs` den Stadion-Modus als Bilder (Unity im Batchmodus mit `-executeMethod KampfVorschau.Render`).
+- **secret-guard blockt große Commits** („too big to check whole“): in Stücke teilen (Code, Materialien, Audio, FBX).
 
 ## Windows-Prototyp (VR_Brille/Monsterkampf, Built-in-Pipeline)
 - Materialien müssen als Assets in `Resources` liegen, sonst wirft Unity die Shader aus dem Bau (alles magenta).
