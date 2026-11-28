@@ -29,6 +29,8 @@ namespace CardboardXR.Demos.Duell
     // werden, eine Handfläche als Fläche zwischen Handgelenk und Knöcheln, Umrisslinie und ein Leuchten
     // in der Farbe des Elements an Fingerspitzen und Handfläche. Die Punkte werden zusätzlich geglättet;
     // fällt die Hand kurz aus, bleibt sie 0,35 s stehen und blendet dann aus, statt zu flackern.
+    // Dazu ein Unterarm mit Ärmel in der Farbe des Elements und einem leuchtenden Armband, damit man
+    // sich selbst als Bändiger sieht. Beim Wirken flammt die Hand in der Farbe des Elements auf.
     // Blendet die Gelenk-Anzeige von Core aus, solange sie läuft.
     public class DuellHaende : MonoBehaviour
     {
@@ -56,11 +58,13 @@ namespace CardboardXR.Demos.Duell
             public readonly List<Renderer> Renderer = new();
             public ParticleSystem[] Spitzen = new ParticleSystem[5];
             public ParticleSystem Hof;
+            public Transform Unterarm, Aermel, Armband;
         }
 
         IHandQuelle m_Quelle;
         readonly List<Hand> m_Haende = new();
-        Material m_Haut;
+        Material m_Haut, m_Stoff;
+        float m_Aufflammen;
         Color m_Glanz = Color.white;
         MaterialPropertyBlock m_Block;
         HandJointsView m_CoreAnsicht;
@@ -76,6 +80,9 @@ namespace CardboardXR.Demos.Duell
             h.m_Haut.SetTexture("_BaseMap", Texture2D.whiteTexture);
             h.m_Haut.SetColor("_BaseColor", new Color(0.96f, 0.76f, 0.64f));
             h.m_Haut.SetFloat("_OutlineWidth", 0.0012f);
+            h.m_Stoff = new Material(Baendiger.Oberteil != null ? Baendiger.Oberteil : h.m_Haut) { name = "Aermel" };
+            h.m_Stoff.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            h.m_Stoff.SetFloat("_OutlineWidth", 0.0015f);
             h.SetzeElement(element);
             // Die Gelenk-Anzeige von Core ausblenden, solange das Duell die Hand zeichnet
             h.m_CoreAnsicht = FindAnyObjectByType<HandJointsView>();
@@ -87,6 +94,12 @@ namespace CardboardXR.Demos.Duell
         {
             m_Glanz = DuellRegeln.Farbe(e);
             if (m_Haut != null) m_Haut.SetColor("_RimColor", new Color(m_Glanz.r, m_Glanz.g, m_Glanz.b, 0.8f));
+            if (m_Stoff != null)
+            {
+                m_Stoff.SetColor("_BaseColor", Color.Lerp(m_Glanz, new Color(0.08f, 0.08f, 0.12f), 0.45f));
+                m_Stoff.SetColor("_RimColor", new Color(m_Glanz.r, m_Glanz.g, m_Glanz.b, 0.9f));
+            }
+            foreach (var h in m_Haende) if (h.Armband != null) DuellFx.Faerben(h.Armband.GetComponent<Renderer>(), Color.Lerp(m_Glanz, Color.white, 0.3f));
             foreach (var h in m_Haende)
             {
                 foreach (var s in h.Spitzen) { var m = s.main; m.startColor = new Color(m_Glanz.r, m_Glanz.g, m_Glanz.b, 0.7f); }
@@ -97,6 +110,7 @@ namespace CardboardXR.Demos.Duell
         void OnDestroy()
         {
             if (m_CoreAnsicht != null) m_CoreAnsicht.gameObject.SetActive(m_CoreWarAn);
+            if (m_Stoff != null) Destroy(m_Stoff);
             foreach (var h in m_Haende) if (h.Netz != null) Destroy(h.Netz);
         }
 
@@ -127,12 +141,57 @@ namespace CardboardXR.Demos.Duell
                 var sm = h.Spitzen[i].main; sm.simulationSpace = ParticleSystemSimulationSpace.World;
             }
             h.Hof = DuellFx.Hof(h.Wurzel, 0.16f, new Color(m_Glanz.r, m_Glanz.g, m_Glanz.b, 0.35f));
+            h.Unterarm = Kapsel(h, "Unterarm", m_Haut);
+            h.Aermel = Kapsel(h, "Aermel", m_Stoff);
+            h.Armband = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            Destroy(h.Armband.GetComponent<Collider>());
+            h.Armband.name = "Armband";
+            h.Armband.SetParent(h.Wurzel, false);
+            var ar = h.Armband.GetComponent<Renderer>();
+            ar.sharedMaterial = DuellFx.Leuchten != null ? DuellFx.Leuchten : m_Haut;
+            ar.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            DuellFx.Faerben(ar, Color.Lerp(m_Glanz, Color.white, 0.3f));
             return h;
+        }
+
+        Transform Kapsel(Hand h, string name, Material m)
+        {
+            var c = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(c.GetComponent<Collider>());
+            c.name = name;
+            c.transform.SetParent(h.Wurzel, false);
+            var r = c.GetComponent<Renderer>(); r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            h.Renderer.Add(r);
+            return c.transform;
+        }
+
+        static void Strecke(Transform t, Vector3 von, Vector3 nach, float radius)
+        {
+            var d = nach - von;
+            t.position = (von + nach) * 0.5f;
+            t.rotation = d.sqrMagnitude > 1e-10f ? Quaternion.FromToRotation(Vector3.up, d) : Quaternion.identity;
+            t.localScale = new Vector3(radius * 2f, d.magnitude * 0.5f + radius, radius * 2f);
+        }
+
+        // Die Hand flammt beim Wirken auf: Lichtring an der Handfläche und kurzes Glühen.
+        public void Wirken()
+        {
+            m_Aufflammen = 1f;
+            foreach (var h in m_Haende)
+            {
+                if (!h.Wurzel.gameObject.activeSelf) continue;
+                var mitte = h.Hof.transform.position;
+                var vorn = DuellHud.Kopf != null ? DuellHud.Kopf.forward : Vector3.forward;
+                DuellFx.Druckwelle(mitte, vorn, 0.25f, new Color(m_Glanz.r, m_Glanz.g, m_Glanz.b, 0.95f), 0.25f);
+                DuellFx.Blitz(mitte, m_Glanz, 2.5f, 1.5f);
+            }
         }
 
         void LateUpdate()
         {
             if (m_Quelle == null) return;
+            m_Aufflammen = Mathf.Max(0f, m_Aufflammen - Time.unscaledDeltaTime * 2.5f);
             while (m_Haende.Count < m_Quelle.Anzahl) m_Haende.Add(Neu());
             var t = Time.unscaledTime;
             var dt = Time.unscaledDeltaTime;
@@ -192,10 +251,29 @@ namespace CardboardXR.Demos.Duell
             h.Netz.RecalculateBounds();
             for (var k = 0; k < 5; k++) h.Spitzen[k].transform.position = p[k_Spitzen[k]];
             h.Hof.transform.position = mitte;
+            h.Hof.transform.localScale = Vector3.one * (1f + m_Aufflammen * 2.5f);
+            // Unterarm: vom Handgelenk Richtung Schulter (Schätzung aus der Kopfstellung)
+            var kopf = DuellHud.Kopf;
+            if (kopf != null)
+            {
+                var seite = Vector3.Dot(p[0] - kopf.position, kopf.right) >= 0f ? 1f : -1f;
+                var schulter = kopf.position - Vector3.up * 0.3f + kopf.right * 0.19f * seite - Vector3.ProjectOnPlane(kopf.forward, Vector3.up).normalized * 0.05f;
+                var zurSchulter = (schulter - p[0]).normalized;
+                var ellbogen = p[0] + (zurSchulter * 0.95f - Vector3.up * 0.25f).normalized * 0.27f * mass;
+                Strecke(h.Unterarm, p[0], ellbogen, 0.026f * mass * Mathf.Lerp(0.6f, 1f, deckung));
+                var aermelAb = Vector3.Lerp(p[0], ellbogen, 0.42f);
+                Strecke(h.Aermel, aermelAb, ellbogen + (ellbogen - p[0]).normalized * 0.12f, 0.043f * mass * Mathf.Lerp(0.6f, 1f, deckung));
+                var band = Vector3.Lerp(p[0], ellbogen, 0.36f);
+                h.Armband.position = band;
+                h.Armband.rotation = Quaternion.FromToRotation(Vector3.up, ellbogen - p[0]);
+                var br = 0.034f * mass * 2f * (1f + m_Aufflammen * 0.2f);
+                h.Armband.localScale = new Vector3(br, 0.008f, br);
+            }
             foreach (var r in h.Renderer)
             {
                 r.GetPropertyBlock(m_Block);
-                m_Block.SetColor("_FlashColor", new Color(0.6f, 0.8f, 1f, (1f - deckung) * 0.6f));
+                var flamme = new Color(m_Glanz.r, m_Glanz.g, m_Glanz.b, m_Aufflammen * 0.75f);
+                m_Block.SetColor("_FlashColor", m_Aufflammen > (1f - deckung) ? flamme : new Color(0.6f, 0.8f, 1f, (1f - deckung) * 0.6f));
                 r.SetPropertyBlock(m_Block);
             }
         }

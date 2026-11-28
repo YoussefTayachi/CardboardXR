@@ -7,8 +7,10 @@ namespace CardboardXR.Demos.Duell
 {
     // Der Ablauf eines Duells zwischen dem Spieler (sein Kopf, eine Kapsel bis zum Boden) und einem
     // Gegner, entweder dem Computer (KI) oder einem echten Spieler über das WLAN (DuellNetz). Jeder hat
-    // ein Element mit vier Techniken. Geschosse fliegen, Wellen laufen am Boden, Einschläge kommen nach
-    // einer Ansage dort, wo der Gegner stand, Schilde halten zwei Treffer. Runden: wer zuerst zwei gewinnt.
+    // ein Element mit vier Techniken: schnell, stark, Kontrolle, Schutz. Nichts verfolgt sein Ziel:
+    // Geschosse fliegen genau dahin, wohin gezielt wurde, Einschläge landen am gezielten Punkt. Wer
+    // rechtzeitig zur Seite geht, weicht aus und bekommt dafür Kraft. Kontroll-Techniken betäuben,
+    // werfen um oder halten fest. Runden: wer zuerst zwei gewinnt.
     //
     // Raum: Das Spiel-Objekt sitzt in der Mitte zwischen beiden, seine Vorwärtsrichtung zeigt vom Spieler
     // zum Gegner. Im Netz stehen bei jedem die Zahlen im eigenen Raum; der andere steht gespiegelt.
@@ -31,7 +33,9 @@ namespace CardboardXR.Demos.Duell
             public Vector3 AufstiegVon, AufstiegNach;
             public float AufstiegAb;
             public float Strecke, Gelaufen, NaechsterStachel;
-            public bool Weg;
+            public Vector3 Abflug;              // Steinfaust: in diese Richtung, sobald sie oben ist
+            public float Nah = 99f;             // engster Abstand zum Spieler bisher
+            public bool Vorbei, Weg;
         }
 
         class Einschlag
@@ -41,7 +45,7 @@ namespace CardboardXR.Demos.Duell
             public bool VomSpieler;
             public Vector3 Mitte;
             public float Bis;
-            public bool Fertig;
+            public bool Fertig, WarDrin;
         }
 
         class Wand
@@ -65,14 +69,17 @@ namespace CardboardXR.Demos.Duell
         public bool Pausiert { get; set; }
         public float Abstand { get; private set; }
         public int Kombo { get; private set; }
+        public int Ausweicher { get; private set; }
         public Element SpielerElement { get; private set; }
         public Element GegnerElement { get; private set; }
+        public Kontrolle SpielerKontrolle => Time.time < m_SpielerKontrolleBis ? m_SpielerKontrolle : Kontrolle.Keine;
         public bool ImNetz => m_Netz != null;
         public string GegnerName => ImNetz ? "Mitspieler" : "Bändiger";
         public event Action<string> Meldung;
         public event Action<int> SpielerGetroffen;
-        public event Action<bool> Treffer;
-        public event Action<bool> RundeEnde;   // true: der Spieler hat die Runde gewonnen   // true: der Spieler hat getroffen (für Publikum und Anzeige)
+        public event Action<bool> Treffer;      // true: der Spieler hat getroffen (für Publikum und Anzeige)
+        public event Action<bool> RundeEnde;    // true: der Spieler hat die Runde gewonnen
+        public event Action Ausgewichen;
 
         Transform m_Kopf;
         float m_Boden;
@@ -87,9 +94,12 @@ namespace CardboardXR.Demos.Duell
         Technik m_Geplant;
         bool m_Holt;
         Geschoss m_GehaltenerAngriff;
-        Vector3 m_GeplantesZiel;
+        Vector3 m_GesperrtBrust, m_GesperrtFuss;
+        GameObject m_Ziellinie;
         float m_RundeWeiterAb = -1f;
         int m_Runde, m_Nummer;
+        Kontrolle m_SpielerKontrolle;
+        float m_SpielerKontrolleBis, m_SpielerSchutzBis, m_GegnerKontrolleBis, m_GegnerSchutzBis;
 
         Vector3 AnsageOrt => transform.position + Vector3.up * 2.3f + m_ZuSpieler * -0.6f;
         Vector3 SpielerFuss => new(m_Kopf.position.x, m_Boden, m_Kopf.position.z);
@@ -100,6 +110,7 @@ namespace CardboardXR.Demos.Duell
         Vector3 GegnerUnten => m_Gegner.transform.position + Vector3.up * 0.25f;
         Vector3 GegnerOben => m_Gegner.transform.position + Vector3.up * 1.7f;
         public Vector3 GegnerZiel => m_Gegner != null ? m_Gegner.Kernpunkt : m_GegnerBasis + Vector3.up * 1.3f;
+        bool GegnerKontrolliert => Time.time < m_GegnerKontrolleBis;
 
         // spielerFuss und gegnerFuss am Boden; die Arena sitzt dazwischen.
         public static DuellSpiel Bauen(Transform parent, Transform kopf, Vector3 spielerFuss, Vector3 gegnerFuss,
@@ -163,6 +174,7 @@ namespace CardboardXR.Demos.Duell
             m_Einschlaege.Clear();
             foreach (var w in m_Waende) if (w.Go != null) Destroy(w.Go);
             m_Waende.Clear();
+            if (m_Ziellinie != null) Destroy(m_Ziellinie);
             if (m_Gegner != null) Destroy(m_Gegner.gameObject);
             m_Gegner = Baendiger.Bauen(transform, m_GegnerBasis);
             m_Gegner.transform.rotation = Quaternion.LookRotation(m_ZuSpieler);
@@ -175,8 +187,9 @@ namespace CardboardXR.Demos.Duell
             SpielerLeben = GegnerLeben = DuellRegeln.k_Leben;
             SpielerKraft = DuellRegeln.k_KraftMax;
             m_Holt = false; m_GehaltenerAngriff = null;
-            m_NaechsterAngriff = Time.time + 3f;
+            m_NaechsterAngriff = Time.time + 3.5f;
             m_RundeWeiterAb = -1f;
+            m_SpielerKontrolleBis = m_SpielerSchutzBis = m_GegnerKontrolleBis = m_GegnerSchutzBis = 0f;
             Kombo = 0;
             Laeuft = true;
             m_Gegner.ZeigeLeben(1f);
@@ -190,24 +203,35 @@ namespace CardboardXR.Demos.Duell
         void AnsageKampf()
         {
             if (!Laeuft) return;
-            DuellHud.Ansage("KAMPF!", null, new Color(1f, 0.6f, 0.15f), AnsageOrt, 0.8f);
+            DuellHud.Ansage("KAMPF!", m_Runde == 1 ? "Zielen, dann wirken. Ausweichen: Schritt zur Seite." : null, new Color(1f, 0.6f, 0.15f), AnsageOrt, m_Runde == 1 ? 1.8f : 0.8f);
             DuellKlang.Spielen(DuellKlang.Krachen, AnsageOrt, 0.5f);
         }
 
         public bool Bezahlbar(Technik t) => Laeuft && !Pausiert && DuellRegeln.Bezahlbar(SpielerKraft, t);
 
+        // Liegt der Zielstrahl auf dem Gegner? Für das Fadenkreuz.
+        public bool ZieltAufGegner(Vector3 von, Vector3 richtung)
+        {
+            if (m_Gegner == null || m_Gegner.Besiegt) return false;
+            var r = richtung.normalized;
+            var mitte = (GegnerUnten + GegnerOben) * 0.5f;
+            var t = Mathf.Max(0f, Vector3.Dot(mitte - von, r));
+            return DuellRegeln.AbstandZuStrecke(von + r * t, GegnerUnten, GegnerOben) <= DuellRegeln.k_GegnerRadius + 0.05f;
+        }
+
         // ---------- Spieler wirkt ----------
 
-        // Der Spieler wirkt eine Technik seines Elements. start: Hand, blick: Blickrichtung.
+        // Der Spieler wirkt eine Technik seines Elements. start: Hand, blick: Zielrichtung (Blick oder Fackel).
         public bool Wirken(Technik t, Vector3 start, Vector3 blick)
         {
             var w = DuellRegeln.Von(t);
             if (w.Element != SpielerElement || !Laeuft || Pausiert) return false;
+            if (SpielerKontrolle != Kontrolle.Keine) { Meldung?.Invoke($"Du bist {DuellRegeln.Name(SpielerKontrolle).ToLowerInvariant()}!"); return false; }
             if (w.Art == Art.Schild && m_Waende.Exists(x => x.VomSpieler)) return false;
             if (!Bezahlbar(t)) { Meldung?.Invoke("Zu wenig Kraft"); return false; }
             SpielerKraft -= w.Kosten;
             var richtung = DuellRegeln.Zielrichtung(start, blick, GegnerZiel);
-            var ziel = GegnerFuss;
+            var ziel = DuellRegeln.Zielpunkt(m_Kopf.position, blick, m_Boden);
             var id = "S" + (++m_Nummer);
             Erzeugen(id, t, true, start, richtung, ziel);
             if (ImNetz)
@@ -219,8 +243,8 @@ namespace CardboardXR.Demos.Duell
                     DuellNetz.Z(r.x), DuellNetz.Z(r.y), DuellNetz.Z(r.z), DuellNetz.Z(z.x), DuellNetz.Z(z.z));
             }
             Hervorheben(t, start + m_Kopf.forward * 0.5f + Vector3.up * 0.18f, true);
-            Debug.Log($"[Duell] Spieler wirkt {t}, Kraft {SpielerKraft:F0}");
-            if (!ImNetz) GegnerReagiert(t);
+            Debug.Log($"[Duell] Spieler wirkt {t}, Kraft {SpielerKraft:F0}, Ziel {(ZieltAufGegner(start, richtung) ? "Gegner" : "daneben")}");
+            if (!ImNetz) GegnerReagiert(t, ziel);
             return true;
         }
 
@@ -241,6 +265,14 @@ namespace CardboardXR.Demos.Duell
             }
         }
 
+        static Color Leuchtfarbe(Element e, float a = 0.9f)
+        {
+            var f = DuellRegeln.Farbe(e);
+            var c = Color.Lerp(f, Color.white, 0.35f);
+            c.a = a;
+            return c;
+        }
+
         // Legt den Effekt einer Technik an, für beide Seiten gleich.
         void Erzeugen(string id, Technik t, bool vomSpieler, Vector3 start, Vector3 richtung, Vector3 ziel)
         {
@@ -255,6 +287,7 @@ namespace CardboardXR.Demos.Duell
                     var hoch = (vomSpieler ? SpielerBrust : m_Gegner.Kernpunkt) + flach * 0.75f;
                     var g = Fels(id, t, vomSpieler, fuss + flach * 0.9f, hoch, 0.28f);
                     g.Tempo = Vector3.zero;   // Richtung erst beim Abflug
+                    g.Abflug = richtung.normalized;
                     DuellKlang.Spielen(DuellKlang.Grollen, fuss, 0.6f);
                     break;
                 }
@@ -262,25 +295,39 @@ namespace CardboardXR.Demos.Duell
                 {
                     var g = Flug(id, t, vomSpieler, start);
                     g.Tempo = richtung.normalized * w.Tempo;
-                    var c = w.Element == Element.Blitz ? new Color(0.6f, 0.85f, 1f, 0.9f) : new Color(1f, 0.7f, 0.3f, 0.9f);
-                    DuellFx.Druckwelle(start, g.Tempo, t == Technik.Drache ? 0.6f : 0.3f, c, 0.25f);
+                    DuellFx.Druckwelle(start, g.Tempo, DuellRegeln.Staerke(t) > 1 ? 0.6f : 0.3f, Leuchtfarbe(w.Element), 0.25f);
                     if (w.Element == Element.Feuer) DuellFx.Abwurf(start, g.Tempo, t == Technik.Drache ? 0.7f : 0.4f);
-                    var klang = t switch { Technik.Drache => DuellKlang.Bruellen, Technik.Funke => DuellKlang.Fauchen, _ => DuellKlang.Blitzknall };
-                    DuellKlang.Spielen(klang, start, t == Technik.Drache ? 1f : 0.7f);
+                    Abflugklang(t, start);
                     break;
                 }
                 case Art.Welle:
                     Welle(id, t, vomSpieler, fuss + flach * 0.6f, fuss + flach * (Abstand + 1.5f));
-                    DuellFx.Druckwelle(fuss + Vector3.up * 0.02f, Vector3.up, 1.2f, t == Technik.Feuerwelle ? new Color(1f, 0.55f, 0.2f, 0.7f) : new Color(0.8f, 0.7f, 0.55f, 0.7f), 0.45f);
+                    DuellFx.Druckwelle(fuss + Vector3.up * 0.02f, Vector3.up, 1.2f, Leuchtfarbe(w.Element, 0.7f), 0.45f);
                     break;
                 case Art.Einschlag:
                 {
                     ziel.y = m_Boden;
-                    var farbe = t == Technik.Donnerschlag ? new Color(0.5f, 0.8f, 1f) : new Color(1f, 0.55f, 0.2f);
+                    var farbe = DuellRegeln.Farbe(w.Element);
                     DuellFx.Zielkreis(transform, ziel, w.Radius, farbe, w.Tempo);
-                    if (t == Technik.Felssaeule) Bodenrisse(ziel, w.Radius * 1.4f, 6, w.Tempo + 1f);
-                    m_Einschlaege.Add(new Einschlag { Id = id, T = t, VomSpieler = vomSpieler, Mitte = ziel, Bis = Time.time + w.Tempo });
-                    DuellKlang.Spielen(t == Technik.Donnerschlag ? DuellKlang.Blitzknall : DuellKlang.Grollen, ziel, 0.5f);
+                    switch (t)
+                    {
+                        case Technik.Felssaeule: Bodenrisse(ziel, w.Radius * 1.4f, 6, w.Tempo + 1f); break;
+                        case Technik.Sternenfall: DuellFx.Sternenfall(transform, ziel, w.Tempo); break;
+                        case Technik.Bannkreis: DuellFx.Bannzeichen(transform, ziel, w.Radius, w.Tempo); break;
+                        case Technik.Aufwind: DuellFx.Windsog(transform, ziel, w.Radius, w.Tempo); break;
+                    }
+                    var e = new Einschlag { Id = id, T = t, VomSpieler = vomSpieler, Mitte = ziel, Bis = Time.time + w.Tempo };
+                    if (!vomSpieler) e.WarDrin = DuellRegeln.ImKreis(SpielerFuss, ziel, w.Radius + 0.25f);
+                    m_Einschlaege.Add(e);
+                    var klang = t switch
+                    {
+                        Technik.Donnerschlag => DuellKlang.Blitzknall,
+                        Technik.Aufwind => DuellKlang.Sturm,
+                        Technik.Sternenfall => DuellKlang.Aufladen,
+                        Technik.Bannkreis => DuellKlang.Glocke,
+                        _ => DuellKlang.Grollen,
+                    };
+                    DuellKlang.Spielen(klang, ziel, 0.6f);
                     break;
                 }
                 case Art.Schild:
@@ -291,6 +338,19 @@ namespace CardboardXR.Demos.Duell
                     break;
                 }
             }
+        }
+
+        void Abflugklang(Technik t, Vector3 wo)
+        {
+            var klang = t switch
+            {
+                Technik.Drache => DuellKlang.Bruellen,
+                Technik.Funke => DuellKlang.Fauchen,
+                Technik.Windklinge => DuellKlang.Sturm,
+                Technik.Arkanpfeil => DuellKlang.Glocke,
+                _ => DuellKlang.Blitzknall,
+            };
+            DuellKlang.Spielen(klang, wo, t == Technik.Drache ? 1f : 0.7f);
         }
 
         // ---------- Netz ----------
@@ -326,7 +386,7 @@ namespace CardboardXR.Demos.Duell
                     var krit = e[3] == "1";
                     var g = m_Geschosse.Find(x => x.Id == id);
                     var wo = g != null && !g.Weg ? g.Pos : GegnerZiel;
-                    var t = g != null ? g.T : SpielerElement == Element.Feuer ? Technik.Funke : SpielerElement == Element.Erde ? Technik.Steinfaust : Technik.Kugelblitz;
+                    var t = g != null ? g.T : e.Length >= 5 && int.TryParse(e[4], out var ti) ? (Technik)ti : DuellRegeln.Techniken(SpielerElement)[0];
                     if (g != null) Zerplatzen(g, g.Pos);
                     GegnerTreffer(t, schaden, krit, wo);
                     break;
@@ -353,6 +413,8 @@ namespace CardboardXR.Demos.Duell
                 case Technik.Drache: DuellFx.Drache(go.transform, w.Radius * 1.6f); break;
                 case Technik.Blitzstrahl: DuellFx.Strahl(go.transform, start); break;
                 case Technik.Kugelblitz: DuellFx.Kugelblitz(go.transform, w.Radius * 1.2f); break;
+                case Technik.Windklinge: DuellFx.Windklinge(go.transform, w.Radius * 3.2f); break;
+                case Technik.Arkanpfeil: DuellFx.Arkanpfeil(go.transform, w.Radius * 2f); break;
                 default:
                     DuellFx.Feuerkugel(go.transform, w.Radius * 2.2f);
                     DuellFx.Leuchtspur(go.transform, w.Radius * 1.6f, new Color(1f, 0.75f, 0.35f, 0.9f), new Color(0.9f, 0.15f, 0.03f, 0f), 0.28f);
@@ -390,13 +452,15 @@ namespace CardboardXR.Demos.Duell
             var pos = new Vector3(von.x, m_Boden + 0.15f, von.z);
             go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(d.normalized));
             if (t == Technik.Feuerwelle) DuellFx.Feuerfront(go.transform, 1.2f);
+            else if (t == Technik.Wirbelsturm) DuellFx.Wirbel(go.transform, 2.2f);
             var g = new Geschoss
             {
                 Id = id, T = t, VomSpieler = vomSpieler, Go = go, Pos = pos, Radius = w.Radius,
                 Tempo = d.normalized * w.Tempo, Strecke = d.magnitude,
             };
             m_Geschosse.Add(g);
-            DuellKlang.Spielen(t == Technik.Feuerwelle ? DuellKlang.Fauchen : DuellKlang.Grollen, von, 1f);
+            var klang = t switch { Technik.Feuerwelle => DuellKlang.Fauchen, Technik.Wirbelsturm => DuellKlang.Sturm, _ => DuellKlang.Grollen };
+            DuellKlang.Spielen(klang, von, 1f);
         }
 
         void Bodenrisse(Vector3 mitte, float laenge, int anzahl, float dauer)
@@ -410,7 +474,7 @@ namespace CardboardXR.Demos.Duell
             }
         }
 
-        // Schild des Elements: Steinwand aus Platten, Flammenvorhang oder Energiewand.
+        // Schild des Elements: Steinwand aus Platten, Flammenvorhang, Energiewand, Sturmwand oder Spiegel.
         void BaueWand(Technik t, bool vomSpieler, Vector3 mitte, Vector3 normale)
         {
             foreach (var alt in m_Waende) if (alt.VomSpieler == vomSpieler) alt.Bis = 0f;
@@ -418,50 +482,120 @@ namespace CardboardXR.Demos.Duell
             go.transform.SetParent(transform, true);
             go.transform.SetPositionAndRotation(mitte, Quaternion.LookRotation(normale));
             var wand = new Wand { T = t, Go = go, VomSpieler = vomSpieler, Mitte = mitte, Normale = normale, Ab = Time.time, Bis = Time.time + DuellRegeln.k_WandDauer };
-            if (t == Technik.Steinwand)
+            switch (t)
             {
-                const int platten = 6;
-                for (var i = 0; i < platten; i++)
+                case Technik.Steinwand:
                 {
-                    var x = (i - (platten - 1) * 0.5f) * (Wand.Breite / platten);
-                    var h = Wand.Hoehe * (i is 2 or 3 ? Random.Range(0.92f, 1.05f) : Random.Range(0.62f, 0.88f));
-                    var p = DuellFx.Felsbrocken(go.transform, new Vector3(Wand.Breite / platten * 1.35f, h, Wand.Dicke * Random.Range(0.8f, 1.15f)), i + 7);
-                    if (vomSpieler) p.GetComponent<Renderer>().sharedMaterial = DuellFx.FelsGlas;
-                    p.transform.localPosition = new Vector3(x, -h, Mathf.Abs(x) * -0.18f);
-                    p.transform.localRotation = Quaternion.Euler(Random.Range(-6f, 6f), Random.Range(-15f, 15f), Random.Range(-7f, 7f) - x * 6f);
-                    wand.Platten.Add((p.transform, h, i * 0.035f + Random.value * 0.03f));
+                    const int platten = 6;
+                    for (var i = 0; i < platten; i++)
+                    {
+                        var x = (i - (platten - 1) * 0.5f) * (Wand.Breite / platten);
+                        var h = Wand.Hoehe * (i is 2 or 3 ? Random.Range(0.92f, 1.05f) : Random.Range(0.62f, 0.88f));
+                        var p = DuellFx.Felsbrocken(go.transform, new Vector3(Wand.Breite / platten * 1.35f, h, Wand.Dicke * Random.Range(0.8f, 1.15f)), i + 7);
+                        if (vomSpieler) p.GetComponent<Renderer>().sharedMaterial = DuellFx.FelsGlas;
+                        p.transform.localPosition = new Vector3(x, -h, Mathf.Abs(x) * -0.18f);
+                        p.transform.localRotation = Quaternion.Euler(Random.Range(-6f, 6f), Random.Range(-15f, 15f), Random.Range(-7f, 7f) - x * 6f);
+                        wand.Platten.Add((p.transform, h, i * 0.035f + Random.value * 0.03f));
+                    }
+                    Bodenrisse(mitte, 1.1f, 7, DuellRegeln.k_WandDauer + 0.4f);
+                    DuellFx.Staubwolke(go.transform, 0.9f, new Color(0.55f, 0.48f, 0.4f), 20);
+                    DuellKlang.Spielen(DuellKlang.Krachen, mitte, 0.9f);
+                    break;
                 }
-                Bodenrisse(mitte, 1.1f, 7, DuellRegeln.k_WandDauer + 0.4f);
-                DuellFx.Staubwolke(go.transform, 0.9f, new Color(0.55f, 0.48f, 0.4f), 20);
-                DuellKlang.Spielen(DuellKlang.Krachen, mitte, 0.9f);
+                case Technik.Flammenschild:
+                    DuellFx.Flammenvorhang(go.transform, Wand.Breite, Wand.Hoehe);
+                    DuellKlang.Spielen(DuellKlang.Fauchen, mitte, 1f);
+                    break;
+                case Technik.Sturmwand:
+                    DuellFx.Windwand(go.transform, Wand.Breite, Wand.Hoehe);
+                    DuellKlang.Spielen(DuellKlang.Sturm, mitte, 1f);
+                    break;
+                case Technik.Spiegelschild:
+                    DuellFx.Spiegelwand(go.transform, Wand.Breite, Wand.Hoehe);
+                    DuellKlang.Spielen(DuellKlang.Glocke, mitte, 0.9f);
+                    break;
+                default:
+                    DuellFx.Energiewand(go.transform, Wand.Breite, Wand.Hoehe);
+                    DuellKlang.Spielen(DuellKlang.Blitzknall, mitte, 0.8f);
+                    break;
             }
-            else if (t == Technik.Flammenschild)
-            {
-                DuellFx.Flammenvorhang(go.transform, Wand.Breite, Wand.Hoehe);
-                DuellKlang.Spielen(DuellKlang.Fauchen, mitte, 1f);
-            }
-            else
-            {
-                DuellFx.Energiewand(go.transform, Wand.Breite, Wand.Hoehe);
-                DuellKlang.Spielen(DuellKlang.Blitzknall, mitte, 0.8f);
-            }
-            DuellFx.Druckwelle(mitte + Vector3.up * 0.02f, Vector3.up, 1.3f, new Color(0.75f, 0.65f, 0.5f, 0.5f), 0.4f);
+            DuellFx.Druckwelle(mitte + Vector3.up * 0.02f, Vector3.up, 1.3f, Leuchtfarbe(DuellRegeln.Von(t).Element, 0.5f), 0.4f);
             m_Waende.Add(wand);
+        }
+
+        // ---------- Kontrolle ----------
+
+        // Eine Kontroll-Technik hat den Spieler getroffen: er kann eine Weile nichts wirken.
+        void KontrolleSpieler(Technik t)
+        {
+            var (art, dauer) = DuellRegeln.KontrolleVon(t);
+            if (art == Kontrolle.Keine || Time.time < m_SpielerSchutzBis) return;
+            m_SpielerKontrolle = art;
+            m_SpielerKontrolleBis = Time.time + dauer;
+            m_SpielerSchutzBis = m_SpielerKontrolleBis + DuellRegeln.k_KontrollSchutz;
+            DuellHud.Kontrollanzeige(m_Kopf, art, dauer, DuellRegeln.Farbe(DuellRegeln.Von(t).Element));
+            DuellFx.Fesseln(transform, SpielerFuss, m_Kopf, art, dauer, DuellRegeln.Farbe(DuellRegeln.Von(t).Element), true);
+            Meldung?.Invoke($"{DuellRegeln.Name(art)}! {dauer:F1} s keine Technik");
+            Debug.Log($"[Duell] Spieler {art} für {dauer:F1} s durch {t}");
+        }
+
+        // Eine Kontroll-Technik hat den Gegner getroffen. Gegen den Computer setzt sie auch seinen
+        // Angriff aus; im Netz zeigt sie nur, was beim Mitspieler gerade passiert.
+        void KontrolleGegner(Technik t)
+        {
+            var (art, dauer) = DuellRegeln.KontrolleVon(t);
+            if (art == Kontrolle.Keine || Time.time < m_GegnerSchutzBis || m_Gegner.Besiegt) return;
+            m_GegnerKontrolleBis = Time.time + dauer;
+            m_GegnerSchutzBis = m_GegnerKontrolleBis + DuellRegeln.k_KontrollSchutz;
+            m_Gegner.Kontrolle(art, dauer);
+            DuellFx.Fesseln(transform, GegnerFuss, m_Gegner.KopfPunkt, art, dauer, DuellRegeln.Farbe(DuellRegeln.Von(t).Element), false);
+            DuellHud.Ruf(DuellRegeln.Name(art), m_Gegner.transform.position + Vector3.up * 2.6f, new Color(1f, 0.9f, 0.3f), true);
+            if (!ImNetz && m_Holt) AngriffAbbrechen();
+            Debug.Log($"[Duell] {GegnerName} {art} für {dauer:F1} s durch {t}");
+        }
+
+        void AngriffAbbrechen()
+        {
+            m_Holt = false;
+            if (m_GehaltenerAngriff != null && !m_GehaltenerAngriff.Weg) Zerplatzen(m_GehaltenerAngriff, m_GehaltenerAngriff.Pos);
+            m_GehaltenerAngriff = null;
+            if (m_Ziellinie != null) Destroy(m_Ziellinie);
+            m_NaechsterAngriff = Time.time + Mathf.Max(m_GegnerKontrolleBis - Time.time, 0f) + 1.2f;
+        }
+
+        // Der Spieler ist einem Angriff knapp ausgewichen.
+        void Ausweichen(Technik t)
+        {
+            Ausweicher++;
+            SpielerKraft = Mathf.Min(DuellRegeln.k_KraftMax, SpielerKraft + DuellRegeln.k_AusweichKraft);
+            var vorn = m_Kopf.forward; vorn.y = 0f;
+            vorn = vorn.sqrMagnitude > 1e-4f ? vorn.normalized : -m_ZuSpieler;
+            DuellHud.Ruf("Ausgewichen", m_Kopf.position + vorn * 1.3f + Vector3.up * 0.12f, new Color(0.4f, 1f, 0.85f), true);
+            DuellHud.Schwebetext($"+{DuellRegeln.k_AusweichKraft:F0} KRAFT", m_Kopf.position + vorn * 1.3f - Vector3.up * 0.12f, new Color(0.35f, 0.9f, 1f), 0.07f);
+            DuellKlang.Spielen(DuellKlang.Wusch, m_Kopf.position, 0.9f, false);
+            DuellHud.Zeit.Stopp(0.12f, 0.35f);
+            Ausgewichen?.Invoke();
+            Meldung?.Invoke($"Ausgewichen: {DuellRegeln.Name(t)}   ·   +{DuellRegeln.k_AusweichKraft:F0} Kraft");
+            Debug.Log($"[Duell] Spieler weicht {t} aus ({Ausweicher})");
         }
 
         // ---------- Computer-Gegner ----------
 
-        void GegnerReagiert(Technik t)
+        // Der Computer sieht, wohin du zielst, und weicht manchmal aus oder hebt den Schild.
+        void GegnerReagiert(Technik t, Vector3 zielpunkt)
         {
-            if (DuellRegeln.Von(t).Art == Art.Schild || !Laeuft || m_Holt) return;
-            var w = Random.value;
-            if (w < 0.25f && !m_Waende.Exists(x => !x.VomSpieler)) Invoke(nameof(GegnerWand), Random.Range(0.15f, 0.3f));
-            else if (w < 0.55f || DuellRegeln.Von(t).Art == Art.Einschlag) Invoke(nameof(GegnerRolle), Random.Range(0.1f, 0.3f));
+            var w = DuellRegeln.Von(t);
+            if (w.Art == Art.Schild || !Laeuft || m_Holt || GegnerKontrolliert) return;
+            var gezielt = w.Art == Art.Einschlag ? DuellRegeln.ImKreis(GegnerFuss, zielpunkt, w.Radius + 0.3f) : true;
+            if (!gezielt) return;
+            var x = Random.value;
+            if (x < 0.15f && !m_Waende.Exists(v => !v.VomSpieler)) Invoke(nameof(GegnerWand), Random.Range(0.15f, 0.3f));
+            else if (x < 0.42f) Invoke(nameof(GegnerRolle), Random.Range(0.15f, 0.35f));
         }
 
         void GegnerRolle()
         {
-            if (!Laeuft || m_Gegner == null || m_Holt) return;
+            if (!Laeuft || m_Gegner == null || m_Holt || GegnerKontrolliert) return;
             var richtung = m_Seitwaerts > 0.4f ? -1f : m_Seitwaerts < -0.4f ? 1f : (Random.value < 0.5f ? -1f : 1f);
             m_Seitwaerts = Mathf.Clamp(m_Seitwaerts + richtung * 1.3f, -k_Seitraum, k_Seitraum);
             m_Gegner.Rolle(m_GegnerBasis + m_Seitlich * m_Seitwaerts);
@@ -471,7 +605,7 @@ namespace CardboardXR.Demos.Duell
 
         void GegnerWand()
         {
-            if (!Laeuft || m_Gegner == null) return;
+            if (!Laeuft || m_Gegner == null || GegnerKontrolliert) return;
             m_Gegner.Wand();
             Erzeugen("K" + (++m_Nummer), DuellRegeln.Schild(GegnerElement), false, m_Gegner.Kernpunkt, m_ZuSpieler, SpielerFuss);
             Debug.Log("[Duell] Bändiger baut einen Schild");
@@ -479,6 +613,7 @@ namespace CardboardXR.Demos.Duell
 
         void GegnerKi(float t)
         {
+            if (GegnerKontrolliert) return;
             if (t >= m_NeuesSeitziel && !m_Holt)
             {
                 m_Seitwaerts = Random.Range(-k_Seitraum, k_Seitraum);
@@ -495,21 +630,28 @@ namespace CardboardXR.Demos.Duell
                 m_Holt = true;
                 m_AngriffAb = t + ansage;
                 m_Gegner.Ausholen(m_Geplant, ansage);
+                var farbe = DuellRegeln.Farbe(GegnerElement);
                 var hand = m_Gegner.Hand(true);
-                if (hand != null) DuellFx.Sammeln(hand, DuellRegeln.Farbe(GegnerElement), ansage);
+                if (hand != null) DuellFx.Sammeln(hand, farbe, ansage);
                 DuellKlang.Spielen(DuellKlang.Aufladen, m_Gegner.Kernpunkt, 0.8f, false);
-                DuellHud.Ruf(DuellRegeln.Name(m_Geplant), m_Gegner.transform.position + Vector3.up * 2.35f, DuellRegeln.Farbe(GegnerElement), DuellRegeln.IstGross(m_Geplant));
+                DuellHud.Ruf(DuellRegeln.Name(m_Geplant), m_Gegner.transform.position + Vector3.up * 2.35f, farbe, DuellRegeln.IstGross(m_Geplant));
+                // Er zielt jetzt und hält das Ziel: wer während der Ansage zur Seite geht, weicht aus.
+                m_GesperrtBrust = SpielerBrust;
+                m_GesperrtFuss = SpielerFuss;
                 m_GehaltenerAngriff = null;
-                m_GeplantesZiel = SpielerFuss;
-                if (w.Art == Art.Geschoss && m_Geplant != Technik.Steinfaust)
+                if (w.Art == Art.Geschoss)
                 {
-                    m_GehaltenerAngriff = Flug("K" + (++m_Nummer), m_Geplant, false, m_Gegner.Faustpunkt(true));
-                    m_GehaltenerAngriff.Halter = () => m_Gegner.Faustpunkt(true);
-                    DuellKlang.Spielen(GegnerElement == Element.Blitz ? DuellKlang.Blitzknall : DuellKlang.Zuenden, m_Gegner.Kernpunkt, 0.5f);
+                    if (m_Geplant != Technik.Steinfaust)
+                    {
+                        m_GehaltenerAngriff = Flug("K" + (++m_Nummer), m_Geplant, false, m_Gegner.Faustpunkt(true));
+                        m_GehaltenerAngriff.Halter = () => m_Gegner.Faustpunkt(true);
+                    }
+                    m_Ziellinie = DuellFx.Ziellinie(transform, () => m_Gegner != null ? m_Gegner.Faustpunkt(true) : m_GesperrtBrust, m_GesperrtBrust, farbe, ansage);
                 }
                 else if (w.Art == Art.Welle)
                 {
-                    DuellFx.Riss(transform, GegnerFuss, SpielerFuss, new Color(1f, 0.4f, 0.1f, 0.5f), ansage + 0.4f);
+                    var bis = GegnerFuss + (m_GesperrtFuss - GegnerFuss).normalized * (Abstand + 1.5f);
+                    DuellFx.Riss(transform, GegnerFuss, bis, new Color(farbe.r, farbe.g, farbe.b, 0.55f), ansage + 0.4f);
                 }
                 Debug.Log($"[Duell] Bändiger holt aus: {m_Geplant}");
             }
@@ -518,27 +660,32 @@ namespace CardboardXR.Demos.Duell
             {
                 m_Holt = false;
                 m_Gegner.Schlagen();
-                var zuSpieler = SpielerBrust - m_Gegner.Faustpunkt(true);
+                if (m_Ziellinie != null) Destroy(m_Ziellinie);
+                var faust = m_Gegner.Faustpunkt(true);
+                // kleine Streuung, damit er nicht immer perfekt trifft
+                var streuung = m_Seitlich * Random.Range(-0.12f, 0.12f) + Vector3.up * Random.Range(-0.08f, 0.08f);
+                var zuZiel = m_GesperrtBrust + streuung - faust;
                 if (m_GehaltenerAngriff != null && !m_GehaltenerAngriff.Weg)
                 {
                     var g = m_GehaltenerAngriff;
                     g.Halter = null;
-                    g.Tempo = (SpielerBrust - g.Pos).normalized * DuellRegeln.Von(g.T).Tempo;
+                    g.Tempo = (m_GesperrtBrust + streuung - g.Pos).normalized * DuellRegeln.Von(g.T).Tempo;
                     if (g.T == Technik.Blitzstrahl)
                     {
                         var s = g.Go.GetComponent<Strahlzucken>();
                         if (s != null) s.Ursprung = g.Pos;
                     }
-                    DuellFx.Druckwelle(g.Pos, g.Tempo, 0.4f, GegnerElement == Element.Blitz ? new Color(0.6f, 0.85f, 1f, 0.9f) : new Color(1f, 0.7f, 0.3f, 0.9f), 0.25f);
-                    DuellKlang.Spielen(g.T == Technik.Drache ? DuellKlang.Bruellen : GegnerElement == Element.Blitz ? DuellKlang.Blitzknall : DuellKlang.Fauchen, g.Pos, 0.8f);
+                    DuellFx.Druckwelle(g.Pos, g.Tempo, 0.4f, Leuchtfarbe(GegnerElement), 0.25f);
+                    Abflugklang(g.T, g.Pos);
                 }
                 else if (m_GehaltenerAngriff == null)
                 {
-                    Erzeugen("K" + (++m_Nummer), m_Geplant, false, m_Gegner.Faustpunkt(true), zuSpieler, m_GeplantesZiel);
+                    var flach = m_GesperrtFuss - GegnerFuss; flach.y = 0f;
+                    Erzeugen("K" + (++m_Nummer), m_Geplant, false, faust, m_Geplant == Technik.Steinfaust ? zuZiel : flach, m_GesperrtFuss);
                 }
                 m_GehaltenerAngriff = null;
-                var tempo = Mathf.Lerp(1f, 0.72f, (m_Runde - 1) / 2f);
-                m_NaechsterAngriff = t + Random.Range(2.6f, 4.2f) * tempo;
+                var tempo = Mathf.Lerp(1f, 0.75f, (m_Runde - 1) / 2f);
+                m_NaechsterAngriff = t + Random.Range(2.8f, 4.4f) * tempo;
                 if (DuellRegeln.IstGross(m_Geplant)) DuellHud.Zeit.Stopp(0.14f, 0.45f);
             }
         }
@@ -619,21 +766,18 @@ namespace CardboardXR.Demos.Duell
                 }
                 if (g.Tempo.sqrMagnitude < 1e-6f)
                 {
-                    var ziel = g.VomSpieler ? GegnerZiel : SpielerBrust;
-                    g.Tempo = DuellRegeln.Zielrichtung(g.Pos, g.VomSpieler ? m_Kopf.forward : ziel - g.Pos, ziel) * w.Tempo;
+                    // Steinfaust ist oben: fliegt in die beim Wirken gezielte Richtung
+                    var ziel = g.VomSpieler ? GegnerZiel : m_GesperrtBrust;
+                    var abflug = g.Abflug.sqrMagnitude > 1e-6f ? g.Abflug : ziel - g.Pos;
+                    g.Tempo = (g.VomSpieler ? DuellRegeln.Zielrichtung(g.Pos, abflug, ziel) : abflug.normalized) * w.Tempo;
                     DuellFx.Druckwelle(g.Pos, g.Tempo, 0.35f, new Color(0.8f, 0.7f, 0.55f, 0.6f), 0.25f);
                     DuellKlang.Spielen(DuellKlang.Krachen, g.Pos, 0.5f);
-                }
-                // Kugelblitz lenkt leicht auf sein Ziel nach
-                if (g.T == Technik.Kugelblitz)
-                {
-                    var ziel = g.VomSpieler ? GegnerZiel : SpielerBrust;
-                    g.Tempo = Vector3.RotateTowards(g.Tempo, (ziel - g.Pos).normalized * g.Tempo.magnitude, 0.6f * dt, 0f);
                 }
                 var schritt = g.Tempo * dt;
                 g.Pos += schritt;
                 g.Go.transform.position = g.Pos;
-                if (!w.AmBoden && g.T == Technik.Steinfaust) g.Go.transform.Rotate(Vector3.Cross(Vector3.up, g.Tempo).normalized, 600f * dt, Space.World);
+                if (g.T == Technik.Steinfaust) g.Go.transform.Rotate(Vector3.Cross(Vector3.up, g.Tempo).normalized, 600f * dt, Space.World);
+                if (g.T == Technik.Windklinge) g.Go.transform.rotation = Quaternion.LookRotation(g.Tempo) * Quaternion.Euler(0f, 0f, t * 900f);
 
                 if (w.AmBoden)
                 {
@@ -643,6 +787,7 @@ namespace CardboardXR.Demos.Duell
                         var p = g.Pos - g.Tempo.normalized * (g.Gelaufen - g.NaechsterStachel);
                         p.y = m_Boden;
                         if (g.T == Technik.Stachelwelle) Stachel.Setzen(transform, p, (g.VomSpieler ? 0.6f : 0.5f) * Random.Range(0.8f, 1.15f));
+                        else if (g.T == Technik.Wirbelsturm) DuellFx.Staub(p, 0.5f, new Color(0.7f, 0.75f, 0.72f), 3);
                         else DuellFx.Brandspur(p, 0.7f);
                         g.NaechsterStachel += g.T == Technik.Stachelwelle ? 0.22f : 0.45f;
                     }
@@ -659,12 +804,21 @@ namespace CardboardXR.Demos.Duell
                     if (!ImNetz && !m_Gegner.Besiegt && DuellRegeln.TrifftKapsel(g.Pos, g.Radius, GegnerUnten, GegnerOben, DuellRegeln.k_GegnerRadius))
                         TrifftGegner(g);
                 }
-                else if (DuellRegeln.TrifftKapsel(g.Pos, g.Radius, SpielerUnten, SpielerOben, DuellRegeln.k_SpielerRadius))
-                    TrifftSpieler(g.Id, g.T, g.Pos, g);
+                else
+                {
+                    var abstand = DuellRegeln.AbstandZuStrecke(g.Pos, SpielerUnten, SpielerOben) - g.Radius - DuellRegeln.k_SpielerRadius;
+                    g.Nah = Mathf.Min(g.Nah, abstand);
+                    if (abstand <= 0f) TrifftSpieler(g.Id, g.T, g.Pos, g);
+                    else if (!g.Vorbei && DuellRegeln.IstVorbei(g.Pos, SpielerFuss, g.Tempo))
+                    {
+                        g.Vorbei = true;
+                        if (g.Nah < DuellRegeln.k_KnappVorbei) Ausweichen(g.T);
+                    }
+                }
             }
         }
 
-        // Einschläge nach ihrer Ansage: Felssäule aus dem Boden oder Blitz aus dem Himmel.
+        // Einschläge nach ihrer Ansage, je nach Technik.
         void Einschlaege(float t)
         {
             for (var i = 0; i < m_Einschlaege.Count && Laeuft; i++)
@@ -672,14 +826,21 @@ namespace CardboardXR.Demos.Duell
                 var e = m_Einschlaege[i];
                 if (e.Fertig || t < e.Bis) continue;
                 e.Fertig = true;
-                if (e.T == Technik.Felssaeule) { DuellFx.Saeule(transform, e.Mitte); DuellKlang.Spielen(DuellKlang.Krachen, e.Mitte, 1f); }
-                else { DuellFx.Donnerkeil(e.Mitte); DuellKlang.Spielen(DuellKlang.Donner, e.Mitte, 1f); }
                 var r = DuellRegeln.Von(e.T).Radius;
+                switch (e.T)
+                {
+                    case Technik.Felssaeule: DuellFx.Saeule(transform, e.Mitte); DuellKlang.Spielen(DuellKlang.Krachen, e.Mitte, 1f); break;
+                    case Technik.Aufwind: DuellFx.Windhose(e.Mitte, r); DuellKlang.Spielen(DuellKlang.Sturm, e.Mitte, 1f); break;
+                    case Technik.Sternenfall: DuellFx.ArkanEinschlag(e.Mitte, 1.1f); DuellKlang.Spielen(DuellKlang.Donner, e.Mitte, 0.9f); break;
+                    case Technik.Bannkreis: DuellFx.Bannschlag(e.Mitte, r); DuellKlang.Spielen(DuellKlang.Glocke, e.Mitte, 1f); break;
+                    default: DuellFx.Donnerkeil(e.Mitte); DuellKlang.Spielen(DuellKlang.Donner, e.Mitte, 1f); break;
+                }
                 if (e.VomSpieler)
                 {
                     if (!ImNetz && !m_Gegner.Besiegt && DuellRegeln.ImKreis(GegnerFuss, e.Mitte, r)) TrifftGegner(null, e.T, m_Gegner.Kernpunkt);
                 }
                 else if (DuellRegeln.ImKreis(SpielerFuss, e.Mitte, r)) TrifftSpieler(e.Id, e.T, SpielerBrust, null);
+                else if (e.WarDrin) Ausweichen(e.T);
             }
             m_Einschlaege.RemoveAll(e => e.Fertig);
         }
@@ -721,7 +882,7 @@ namespace CardboardXR.Demos.Duell
                 {
                     if (w.T == Technik.Steinwand) foreach (var (p, h, _) in w.Platten) DuellFx.FelsEinschlag(p.position, Mathf.Min(0.5f, h * 0.35f));
                     else if (w.T == Technik.Flammenschild) DuellFx.FeuerEinschlag(w.Mitte + Vector3.up * 0.7f, 0.5f);
-                    else DuellFx.Druckwelle(w.Mitte + Vector3.up * 0.75f, w.Normale, 1f, new Color(0.6f, 0.85f, 1f, 0.8f), 0.3f);
+                    else DuellFx.Druckwelle(w.Mitte + Vector3.up * 0.75f, w.Normale, 1f, Leuchtfarbe(DuellRegeln.Von(w.T).Element), 0.3f);
                     DuellKlang.Spielen(w.T == Technik.Blitzschild ? DuellKlang.Blitzknall : DuellKlang.Krachen, w.Mitte, 0.7f);
                     Destroy(w.Go);
                     w.Go = null;
@@ -743,6 +904,19 @@ namespace CardboardXR.Demos.Duell
                         && Mathf.Abs(lokal.z) <= Wand.Dicke * 0.5f + g.Radius)
                     {
                         w.Treffer += DuellRegeln.WandTreffer(g.T);
+                        if (DuellRegeln.Spiegelt(w.T, g.T))
+                        {
+                            // zurück zum Werfer, jetzt gehört es dem Schildträger
+                            g.VomSpieler = w.VomSpieler;
+                            g.Tempo = Vector3.Reflect(g.Tempo, w.Normale);
+                            g.Pos += w.Normale * (Wand.Dicke + g.Radius);
+                            g.Nah = 99f; g.Vorbei = false;
+                            DuellFx.Druckwelle(g.Pos, w.Normale, 0.9f, Leuchtfarbe(Element.Arkan), 0.3f);
+                            DuellKlang.Spielen(DuellKlang.Glocke, g.Pos, 1f);
+                            DuellHud.Ruf("Gespiegelt", g.Pos + Vector3.up * 0.4f, DuellRegeln.Farbe(Element.Arkan), false);
+                            Debug.Log($"[Duell] Spiegelschild wirft {g.T} zurück");
+                            continue;
+                        }
                         Debug.Log($"[Duell] Schild ({(w.VomSpieler ? "Spieler" : GegnerName)}) hält {g.T} ab, {w.Treffer}/{DuellRegeln.k_WandHaelt}");
                         Zerplatzen(g, g.Pos);
                     }
@@ -756,22 +930,36 @@ namespace CardboardXR.Demos.Duell
             if (g.Weg) return;
             g.Weg = true;
             var w = DuellRegeln.Von(g.T);
-            if (w.Element == Element.Feuer)
+            switch (w.Element)
             {
-                DuellFx.FeuerEinschlag(pos, g.Radius * 2f);
-                DuellKlang.Spielen(g.T == Technik.Drache ? DuellKlang.Krachen : DuellKlang.Einschlag, pos, 0.8f);
-                if (pos.y - m_Boden < 0.6f) DuellFx.Brandspur(new Vector3(pos.x, m_Boden, pos.z), g.Radius * 5f);
+                case Element.Feuer:
+                    DuellFx.FeuerEinschlag(pos, g.Radius * 2f);
+                    DuellKlang.Spielen(g.T == Technik.Drache ? DuellKlang.Krachen : DuellKlang.Einschlag, pos, 0.8f);
+                    if (pos.y - m_Boden < 0.6f) DuellFx.Brandspur(new Vector3(pos.x, m_Boden, pos.z), g.Radius * 5f);
+                    break;
+                case Element.Blitz:
+                {
+                    DuellFx.Druckwelle(pos, Vector3.up, 0.6f, new Color(0.6f, 0.85f, 1f, 0.9f), 0.25f);
+                    var hof = DuellFx.Hof(new GameObject("Blitzhof").transform, 1.2f, new Color(0.6f, 0.85f, 1f, 0.6f));
+                    hof.transform.parent.position = pos;
+                    var hm = hof.main; hm.loop = false; hm.duration = 0.1f;
+                    Destroy(hof.transform.parent.gameObject, 0.6f);
+                    DuellKlang.Spielen(DuellKlang.Blitzknall, pos, 0.8f);
+                    break;
+                }
+                case Element.Luft:
+                    DuellFx.WindEinschlag(pos, g.Radius * 2.5f);
+                    DuellKlang.Spielen(DuellKlang.Wusch, pos, 0.8f);
+                    break;
+                case Element.Arkan:
+                    DuellFx.ArkanEinschlag(pos, g.Radius * 2.2f);
+                    DuellKlang.Spielen(DuellKlang.Glocke, pos, 0.7f);
+                    break;
+                default:
+                    DuellFx.FelsEinschlag(pos, g.Radius * 2f);
+                    DuellKlang.Spielen(DuellKlang.Krachen, pos, 0.8f);
+                    break;
             }
-            else if (w.Element == Element.Blitz)
-            {
-                DuellFx.Druckwelle(pos, Vector3.up, 0.6f, new Color(0.6f, 0.85f, 1f, 0.9f), 0.25f);
-                var hof = DuellFx.Hof(new GameObject("Blitzhof").transform, 1.2f, new Color(0.6f, 0.85f, 1f, 0.6f));
-                hof.transform.parent.position = pos;
-                var hm = hof.main; hm.loop = false; hm.duration = 0.1f;
-                Destroy(hof.transform.parent.gameObject, 0.6f);
-                DuellKlang.Spielen(DuellKlang.Blitzknall, pos, 0.8f);
-            }
-            else { DuellFx.FelsEinschlag(pos, g.Radius * 2f); DuellKlang.Spielen(DuellKlang.Krachen, pos, 0.8f); }
             Verschwinden(g);
         }
 
@@ -785,6 +973,7 @@ namespace CardboardXR.Demos.Duell
                 spur.emitting = false;
                 foreach (var ps in g.Go.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 foreach (var r in g.Go.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
+                foreach (var r in g.Go.GetComponentsInChildren<LineRenderer>()) r.enabled = false;
                 foreach (var l in g.Go.GetComponentsInChildren<Light>()) l.enabled = false;
                 Destroy(g.Go, spur.time + 0.1f);
                 g.Go = null;
@@ -809,13 +998,15 @@ namespace CardboardXR.Demos.Duell
 #if UNITY_IOS && !UNITY_EDITOR
             Handheld.Vibrate();
 #endif
-            if (ImNetz && id != null && id.StartsWith("G")) m_Netz.Melden("T", "S" + id.Substring(1), schaden.ToString(), krit ? "1" : "0");
+            if (ImNetz && id != null && id.StartsWith("G")) m_Netz.Melden("T", "S" + id.Substring(1), schaden.ToString(), krit ? "1" : "0", ((int)t).ToString());
             Debug.Log($"[Duell] Treffer {t} auf Spieler, {schaden} Schaden{(krit ? " Volltreffer" : "")}, Leben {SpielerLeben}:{GegnerLeben}");
             if (SpielerLeben <= 0)
             {
                 if (ImNetz) m_Netz.Melden("K");
                 RundeVorbei(false);
+                return;
             }
+            KontrolleSpieler(t);
         }
 
         // Ein Geschoss des Spielers trifft den Computer-Gegner.
@@ -850,7 +1041,8 @@ namespace CardboardXR.Demos.Duell
             Meldung?.Invoke($"{DuellRegeln.Name(t)} trifft: {schaden}" + (Kombo >= 2 ? $"   ·   x{Kombo} Kombo" : ""));
             DuellHud.Zeit.Stopp(krit ? 0.09f : 0.055f, 0.04f);
             Debug.Log($"[Duell] Treffer {t} auf {GegnerName}, {schaden} Schaden{(krit ? " Volltreffer" : "")}, Kombo {Kombo}, Leben {SpielerLeben}:{GegnerLeben}");
-            if (!ImNetz && GegnerLeben <= 0) RundeVorbei(true);
+            if (!ImNetz && GegnerLeben <= 0) { RundeVorbei(true); return; }
+            KontrolleGegner(t);
         }
 
         void RundeVorbei(bool spielerGewinnt)
@@ -858,6 +1050,7 @@ namespace CardboardXR.Demos.Duell
             if (!Laeuft) return;
             Laeuft = false;
             CancelInvoke(nameof(AnsageKampf));
+            if (m_Ziellinie != null) Destroy(m_Ziellinie);
             if (spielerGewinnt) { SiegeSpieler++; GegnerLeben = 0; m_Gegner.Falle(); DuellKlang.Spielen(DuellKlang.Sieg, m_Kopf.position, 0.8f); }
             else { SiegeGegner++; m_Gegner.Jubeln(); }
             DuellHud.Zeit.Stopp(0.9f, 0.25f);
@@ -870,7 +1063,7 @@ namespace CardboardXR.Demos.Duell
                 spielerGewinnt ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 0.25f, 0.2f), AnsageOrt, 1.6f);
             if (ende != 0) Invoke(ende > 0 ? nameof(AnsageSieg) : nameof(AnsageNiederlage), 2.2f);
             Meldung?.Invoke(spielerGewinnt ? $"Runde an dich! Stand {SiegeSpieler}:{SiegeGegner}" : $"Runde verloren. Stand {SiegeSpieler}:{SiegeGegner}");
-            Debug.Log($"[Duell] Runde vorbei, {(spielerGewinnt ? "Spieler" : GegnerName)} gewinnt, Stand {SiegeSpieler}:{SiegeGegner}");
+            Debug.Log($"[Duell] Runde vorbei, {(spielerGewinnt ? "Spieler" : GegnerName)} gewinnt, Stand {SiegeSpieler}:{SiegeGegner}, ausgewichen {Ausweicher}");
             m_RundeWeiterAb = Time.time + 4f;
         }
 

@@ -19,7 +19,8 @@ namespace CardboardXR.Demos.Duell
         Light m_HandLicht;
         Transform m_Balken;
         Renderer m_BalkenRenderer;
-        float m_Blitz, m_AktionBis, m_RolleBis;
+        float m_Blitz, m_AktionBis, m_RolleBis, m_KontrolleBis, m_KontrolleAb;
+        Kontrolle m_Kontrolle;
         Vector3 m_Geschw, m_Ziel, m_RolleRichtung;
         bool m_Haelt;
 
@@ -36,6 +37,8 @@ namespace CardboardXR.Demos.Duell
         }
 
         public Transform Hand(bool rechts) => rechts ? m_HandR : m_HandL;
+        public Transform KopfPunkt => m_Kopf != null ? m_Kopf : transform;
+        public bool Kontrolliert => Time.time < m_KontrolleBis;
 
         public static Baendiger Bauen(Transform parent, Vector3 pos)
         {
@@ -150,14 +153,14 @@ namespace CardboardXR.Demos.Duell
         // Loslassens mit dem Ende der Ansage zusammenfällt.
         public void Ausholen(Technik t, float ansage)
         {
-            if (Besiegt) return;
+            if (Besiegt || Kontrolliert) return;
             var (clip, loslassen) = t switch
             {
-                Technik.Funke or Technik.Kugelblitz or Technik.Blitzstrahl => ("Zauber", 0.55f),
-                Technik.Drache => ("Stoss", 0.45f),
+                Technik.Funke or Technik.Kugelblitz or Technik.Blitzstrahl or Technik.Windklinge or Technik.Arkanpfeil => ("Zauber", 0.55f),
+                Technik.Drache or Technik.Wirbelsturm => ("Stoss", 0.45f),
                 Technik.Steinfaust => ("Schlag", 0.4f),
-                Technik.Feuerwelle or Technik.Stachelwelle or Technik.Donnerschlag => ("Stampfen", 0.3f),
-                Technik.Felssaeule => ("Wand", 0.6f),
+                Technik.Feuerwelle or Technik.Stachelwelle or Technik.Donnerschlag or Technik.Bannkreis => ("Stampfen", 0.3f),
+                Technik.Felssaeule or Technik.Aufwind or Technik.Sternenfall => ("Wand", 0.6f),
                 _ => ("Wand", 0.5f),
             };
             var laenge = Spiele(clip, 0.12f, 1f);
@@ -181,7 +184,9 @@ namespace CardboardXR.Demos.Duell
             {
                 Element.Feuer => new Color(0.78f, 0.12f, 0.08f),
                 Element.Erde => new Color(0.42f, 0.3f, 0.16f),
-                _ => new Color(0.12f, 0.22f, 0.6f),
+                Element.Blitz => new Color(0.12f, 0.22f, 0.6f),
+                Element.Luft => new Color(0.55f, 0.75f, 0.68f),
+                _ => new Color(0.32f, 0.14f, 0.52f),
             };
             foreach (var r in m_Renderer)
             {
@@ -193,12 +198,32 @@ namespace CardboardXR.Demos.Duell
             if (m_HandLicht != null) m_HandLicht.color = f;
         }
 
-        public void Wand() { Spiele("Wand", 0.1f, 1.3f); m_AktionBis = Time.time + 0.7f; }
+        public void Wand() { if (Kontrolliert) return; Spiele("Wand", 0.1f, 1.3f); m_AktionBis = Time.time + 0.7f; }
+
+        // Kontrolle: betäubt erstarrt er mitten im Taumeln, umgeworfen fällt er (beim Aufwind erst
+        // in die Luft) und steht danach wieder auf, gefangen bleibt er stehen und zappelt.
+        public void Kontrolle(Kontrolle art, float dauer)
+        {
+            if (Besiegt) return;
+            m_Kontrolle = art;
+            m_KontrolleAb = Time.time;
+            m_KontrolleBis = Time.time + dauer;
+            m_AktionBis = m_KontrolleBis;
+            m_Haelt = false;
+            m_RolleBis = 0f;
+            m_Ziel = new Vector3(transform.position.x, m_Ziel.y, transform.position.z);
+            switch (art)
+            {
+                case Duell.Kontrolle.Betaeubt: Spiele("TrefferKopf", 0.06f, 0.35f); break;
+                case Duell.Kontrolle.Umgeworfen: Spiele("Tod", 0.08f, 1.5f); break;
+                default: Spiele("Treffer", 0.06f, 0.5f); break;
+            }
+        }
 
         public void Getroffen(bool kopf)
         {
             m_Blitz = 0.15f;
-            if (Besiegt) return;
+            if (Besiegt || Kontrolliert) return;
             Spiele(kopf ? "TrefferKopf" : "Treffer", 0.08f, 1.2f);
             m_AktionBis = Time.time + 0.45f;
         }
@@ -206,7 +231,7 @@ namespace CardboardXR.Demos.Duell
         // Ausweichen: Rolle zur Seite, der Körper folgt dem Weg.
         public void Rolle(Vector3 nach)
         {
-            if (Besiegt) return;
+            if (Besiegt || Kontrolliert) return;
             m_RolleRichtung = nach - transform.position; m_RolleRichtung.y = 0f;
             var dauer = Spiele("Rolle", 0.08f, 1.6f);
             m_RolleBis = Time.time + Mathf.Max(0.5f, dauer);
@@ -215,7 +240,7 @@ namespace CardboardXR.Demos.Duell
         }
 
         // Neues Ziel am Boden, dorthin gleitet er weich.
-        public void Gehe(Vector3 nach) { m_Ziel = nach; }
+        public void Gehe(Vector3 nach) { if (!Kontrolliert) m_Ziel = nach; }
 
         public void Falle()
         {
@@ -234,6 +259,14 @@ namespace CardboardXR.Demos.Duell
             // weich zum Ziel gleiten; in der Rolle schneller
             var rollt = t < m_RolleBis;
             transform.position = Vector3.SmoothDamp(transform.position, m_Ziel, ref m_Geschw, rollt ? 0.22f : Glaettung, rollt ? 6f : MaxTempo);
+            // umgeworfen: kurz in die Luft geschleudert, dann am Boden; gefangen: zappeln
+            if (m_Modell != null)
+            {
+                var seit = t - m_KontrolleAb;
+                var hoch = Kontrolliert && m_Kontrolle == Duell.Kontrolle.Umgeworfen && seit < 0.55f ? Mathf.Sin(seit / 0.55f * Mathf.PI) * 0.55f : 0f;
+                var zappeln = Kontrolliert && m_Kontrolle == Duell.Kontrolle.Gefangen ? Mathf.Sin(t * 26f) * 0.025f : 0f;
+                m_Modell.localPosition = new Vector3(zappeln, hoch, 0f);
+            }
 
             // zum Spieler drehen, in der Rolle in Rollrichtung
             Vector3 zu;
@@ -244,13 +277,13 @@ namespace CardboardXR.Demos.Duell
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(zu), 1f - Mathf.Exp(-(rollt ? 14f : 7f) * dt));
 
             // zurück in die Kampfhaltung, wenn nichts läuft; beim Gleiten leicht gehen
-            if (!Besiegt && t > m_AktionBis && m_Anim != null)
+            if (!Besiegt && t > m_AktionBis && m_Anim != null && !Kontrolliert)
             {
                 var gleitet = m_Geschw.magnitude > 0.35f;
                 var soll = gleitet ? "Gehen" : "Bereit";
                 var laeuft = false;
                 foreach (AnimationState s in m_Anim) if (Kurz(s.name) == soll && m_Anim.IsPlaying(s.name)) laeuft = true;
-                if (!laeuft) Spiele(soll, 0.3f);
+                if (!laeuft) Spiele(soll, m_Kontrolle == Duell.Kontrolle.Umgeworfen && t - m_KontrolleBis < 0.3f ? 0.6f : 0.3f);
                 m_AktionBis = t + 0.2f;
             }
 

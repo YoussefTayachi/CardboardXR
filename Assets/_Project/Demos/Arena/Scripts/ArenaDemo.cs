@@ -32,6 +32,8 @@ namespace CardboardXR.Demos.Arena
         AudioSource m_Menge, m_Musik;
         DuellHaende m_Haende;
         DuellRahmen m_Rahmen;
+        DuellHud.Technikkarte m_Karte;
+        DuellHud.Fadenkreuz m_Kreuz;
         Color m_Umgebung;
         UnityEngine.Rendering.AmbientMode m_UmgebungArt;
 
@@ -79,6 +81,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
             if (m_Haende != null) Destroy(m_Haende.gameObject);
             if (m_Rahmen != null) Destroy(m_Rahmen.gameObject);
+            KampfAnzeigenWeg();
             RenderSettings.ambientMode = m_UmgebungArt; RenderSettings.ambientLight = m_Umgebung;
             DuellHud.Zeit.Zuruecksetzen();
             Debug.Log("[Arena] Verlassen");
@@ -100,12 +103,10 @@ namespace CardboardXR.Demos.Arena
 
         void BaueElementwahl()
         {
-            var m = NeuesMenue("Wähle dein Element", 250f);
-            M3.Button("Feuer", m, "Feuer", M3Button.Variant.Filled, new Vector2(-175f, 20f), () => WaehleElement(Duell.Element.Feuer), "local_fire_department", 160f);
-            M3.Button("Erde", m, "Erde", M3Button.Variant.Filled, new Vector2(0f, 20f), () => WaehleElement(Duell.Element.Erde), "front_hand", 160f);
-            M3.Button("Blitz", m, "Blitz", M3Button.Variant.Filled, new Vector2(175f, 20f), () => WaehleElement(Duell.Element.Blitz), "bolt", 160f);
-            M3.Text("Tipp", m, "Ohne Kamerabild siehst du dein Zimmer nicht: Platz schaffen!", M3Theme.Type.BodyMedium, new Vector2(0f, -62f), new Vector2(520f, 30f));
-            M3.Text("Musik", m, "Musik: Matthew Pablo, Blackmoor Ninjas (CC-BY 3.0)", M3Theme.Type.BodyMedium, new Vector2(0f, -94f), new Vector2(520f, 26f));
+            var m = NeuesMenue("Wähle dein Element", 330f);
+            DuellDemo.ElementKnoepfe(m, 70f, WaehleElement);
+            M3.Text("Tipp", m, "Ohne Kamerabild siehst du dein Zimmer nicht: Platz schaffen!", M3Theme.Type.BodyMedium, new Vector2(0f, -86f), new Vector2(520f, 30f));
+            M3.Text("Musik", m, "Musik: Matthew Pablo, Blackmoor Ninjas (CC-BY 3.0)", M3Theme.Type.BodyMedium, new Vector2(0f, -120f), new Vector2(520f, 26f));
         }
 
         void WaehleElement(Element e)
@@ -123,7 +124,7 @@ namespace CardboardXR.Demos.Arena
 
         void StarteKi()
         {
-            var gegner = (Duell.Element)(((int)m_Element + Random.Range(1, 3)) % 3);
+            var gegner = DuellRegeln.AnderesElement(m_Element, Random.value);
             StarteSpiel(gegner, null);
         }
 
@@ -156,6 +157,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Musik == null) m_Musik = DuellKlang.Musik(m_Assets.MusikArena, transform, 0.3f);
             BauePanel();
             if (m_Leisten == null) m_Leisten = DuellHud.Leisten.Bauen();
+            KampfAnzeigen();
             m_Spiel.Neustart(true);
             m_Eingabe.Aktiv = true;
             m_Arena.Jubeln(1.3f);
@@ -171,6 +173,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Panel != null) Destroy(m_Panel.gameObject);
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
             m_Panel = null; m_Status = null; m_Meldung = null; m_Leisten = null;
+            KampfAnzeigenWeg();
             m_Eingabe.Aktiv = false;
             Blende.Aus(m_Musik); m_Musik = null;
             DuellHud.Zeit.Zuruecksetzen();
@@ -185,8 +188,9 @@ namespace CardboardXR.Demos.Arena
             if (m_Spiel == null || !m_Spiel.Laeuft || m_Spiel.Pausiert) return;
             var t = DuellRegeln.Zuordnung(m_Element, s);
             if (!t.HasValue) return;
-            if (m_Spiel.Wirken(t.Value, wo, m_Eingabe.Zielrichtung) && s == Signal.Schnipsen && m_Element == Duell.Element.Feuer)
-                DuellFx.Entzuenden(wo);
+            if (!m_Spiel.Wirken(t.Value, wo, m_Eingabe.Zielrichtung)) return;
+            if (m_Haende != null) m_Haende.Wirken();
+            if (s == Signal.Schnipsen && m_Element == Duell.Element.Feuer) DuellFx.Entzuenden(wo);
         }
 
         void Knopf(Technik t)
@@ -211,8 +215,23 @@ namespace CardboardXR.Demos.Arena
                 M3.Button(t.ToString(), m_Panel, DuellRegeln.Name(t), i == 0 ? M3Button.Variant.Filled : M3Button.Variant.Tonal, pos, () => Knopf(t), DuellDemo.Icon(t), 200f);
             }
             M3.Button("Menue", m_Panel, "Menü", M3Button.Variant.Outlined, new Vector2(0f, -78f), ZumMenue, "home", 200f);
-            M3.Text("Tipp", m_Panel, DuellDemo.Bewegungen(m_Element), M3Theme.Type.BodyMedium, new Vector2(0f, -132f), new Vector2(440f, 56f));
-            WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -30f, -58f);
+            M3.Text("Tipp", m_Panel, "Blick nach unten: deine Techniken", M3Theme.Type.BodyMedium, new Vector2(0f, -132f), new Vector2(440f, 40f));
+            WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -44f, -55f);
+        }
+
+        void KampfAnzeigen()
+        {
+            KampfAnzeigenWeg();
+            m_Karte = DuellHud.Technikkarte.Bauen(m_Element);
+            m_Karte.Zeigen(7f);
+            m_Kreuz = DuellHud.Fadenkreuz.Bauen(() => m_Eingabe.Zielrichtung, (von, r) => m_Spiel != null && m_Spiel.ZieltAufGegner(von, r), DuellRegeln.Farbe(m_Element));
+        }
+
+        void KampfAnzeigenWeg()
+        {
+            if (m_Karte != null) Destroy(m_Karte.gameObject);
+            if (m_Kreuz != null) Destroy(m_Kreuz.gameObject);
+            m_Karte = null; m_Kreuz = null;
         }
 
         void Update()
@@ -221,12 +240,7 @@ namespace CardboardXR.Demos.Arena
             if (m_NetzText != null && m_Netz != null) m_NetzText.text = m_Netz.Status + (m_Netz.Meine == DuellNetz.Rolle.Ersteller ? $"\nDeine Adresse: {m_Netz.EigeneAdresse}" : "");
             if (m_Spiel == null) return;
             m_Eingabe.Aktiv = m_Spiel.Laeuft && !m_Spiel.Pausiert;
-            if (m_Leisten != null)
-            {
-                m_Leisten.Leben = m_Spiel.SpielerLeben / (float)DuellRegeln.k_Leben;
-                m_Leisten.Kraft = m_Spiel.SpielerKraft / DuellRegeln.k_KraftMax;
-                m_Leisten.Kombo = m_Spiel.Kombo;
-            }
+            DuellDemo.FuelleLeisten(m_Leisten, m_Spiel);
             m_Arena.Tafel($"DU {m_Spiel.SpielerLeben}   {m_Spiel.SiegeSpieler} : {m_Spiel.SiegeGegner}   {m_Spiel.GegnerName.ToUpperInvariant()} {m_Spiel.GegnerLeben}");
             if (m_Status != null)
                 m_Status.text = $"{DuellRegeln.Name(m_Element)} gegen {DuellRegeln.Name(m_Spiel.GegnerElement)}   ·   Kraft {m_Spiel.SpielerKraft:F0}"

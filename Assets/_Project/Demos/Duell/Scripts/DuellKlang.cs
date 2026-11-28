@@ -7,7 +7,7 @@ namespace CardboardXR.Demos.Duell
     public static class DuellKlang
     {
         const int k_Rate = 44100;
-        public static AudioClip Zuenden, Fauchen, Grollen, Krachen, Einschlag, Treffer, Sieg, Bruellen, Blitzknall, Donner, Menge, Jubel, Aufladen, Wusch;
+        public static AudioClip Zuenden, Fauchen, Grollen, Krachen, Einschlag, Treffer, Sieg, Bruellen, Blitzknall, Donner, Menge, Jubel, Aufladen, Wusch, Sturm, Glocke;
         public static float StilleBis;   // bis dahin zählt kein Knall im Mikrofon
 
         public static void Erzeugen()
@@ -27,6 +27,8 @@ namespace CardboardXR.Demos.Duell
             Jubel = Rauschen("Jubel", 1.6f, 0.25f, 2f, 0.06f, 0.6f, 42);
             Aufladen = Steigen("Aufladen");
             Wusch = Rauschen("Wusch", 0.45f, 0.12f, 4f, 0.35f, 0.7f, 71);
+            Sturm = Heulen("Sturm");
+            Glocke = Glockenklang("Glocke");
         }
 
         // Tiefes Grollen mit wanderndem Ton, wie das Brüllen eines Drachen.
@@ -219,6 +221,48 @@ namespace CardboardXR.Demos.Duell
                     s += Mathf.Sin(2f * Mathf.PI * toene[k] * ab) * Mathf.Exp(-3f * ab) * 0.25f;
                 }
                 a[i] = s;
+            }
+            return Clip(name, a);
+        }
+
+        // Wind: Rauschen, dessen Helligkeit und Stärke langsam auf und ab wogt, mit einem pfeifenden Ton.
+        static AudioClip Heulen(string name)
+        {
+            const float sekunden = 1.1f;
+            var n = (int)(k_Rate * sekunden);
+            var a = new float[n];
+            var r = new System.Random(91);
+            float tief = 0f, phase = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)n;
+                var hell = 0.04f + 0.1f * (0.5f + 0.5f * Mathf.Sin(t * 9f));
+                tief += ((float)(r.NextDouble() * 2.0 - 1.0) - tief) * hell;
+                phase += 2f * Mathf.PI * Mathf.Lerp(380f, 620f, Mathf.Sin(t * Mathf.PI)) / k_Rate;
+                var huelle = Mathf.Sin(t * Mathf.PI) * Mathf.Min(1f, t * 6f);
+                a[i] = (tief * 2.4f + Mathf.Sin(phase) * 0.06f) * huelle;
+            }
+            return Clip(name, a);
+        }
+
+        // Arkan: ein glasiger Glockenschlag mit unharmonischen Obertönen und leichtem Schweben.
+        static AudioClip Glockenklang(string name)
+        {
+            const float sekunden = 1.3f;
+            var n = (int)(k_Rate * sekunden);
+            var a = new float[n];
+            float[] verh = { 1f, 2.76f, 5.4f, 8.93f };
+            float[] staerke = { 0.4f, 0.25f, 0.15f, 0.08f };
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)k_Rate;
+                var s = 0f;
+                for (var k = 0; k < verh.Length; k++)
+                {
+                    var hz = 440f * verh[k] * (1f + 0.003f * Mathf.Sin(t * 30f));
+                    s += Mathf.Sin(2f * Mathf.PI * hz * t) * Mathf.Exp(-(2.5f + k * 2f) * t) * staerke[k];
+                }
+                a[i] = s * Mathf.Min(1f, t * 400f);
             }
             return Clip(name, a);
         }

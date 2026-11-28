@@ -34,8 +34,76 @@ namespace CardboardXR.Demos.Duell.Tests
             Assert.IsNull(DuellRegeln.Zuordnung(Element.Feuer, Signal.Zeigen));
             // VR-Fackel: kurz, doppelt, lang sind die ersten drei Techniken jedes Elements
             Assert.AreEqual(Technik.Funke, DuellRegeln.Zuordnung(Element.Feuer, Signal.FackelKurz));
-            Assert.AreEqual(Technik.Stachelwelle, DuellRegeln.Zuordnung(Element.Erde, Signal.FackelDoppelt));
-            Assert.AreEqual(Technik.Donnerschlag, DuellRegeln.Zuordnung(Element.Blitz, Signal.FackelLang));
+            Assert.AreEqual(Technik.Felssaeule, DuellRegeln.Zuordnung(Element.Erde, Signal.FackelDoppelt));
+            Assert.AreEqual(Technik.Kugelblitz, DuellRegeln.Zuordnung(Element.Blitz, Signal.FackelLang));
+            // Luft und Arkan
+            Assert.AreEqual(Technik.Windklinge, DuellRegeln.Zuordnung(Element.Luft, Signal.Schnipsen));
+            Assert.AreEqual(Technik.Wirbelsturm, DuellRegeln.Zuordnung(Element.Luft, Signal.Stoss));
+            Assert.AreEqual(Technik.Aufwind, DuellRegeln.Zuordnung(Element.Luft, Signal.HandHoch));
+            Assert.AreEqual(Technik.Sturmwand, DuellRegeln.Zuordnung(Element.Luft, Signal.OffeneHand));
+            Assert.AreEqual(Technik.Arkanpfeil, DuellRegeln.Zuordnung(Element.Arkan, Signal.Zeigen));
+            Assert.AreEqual(Technik.Sternenfall, DuellRegeln.Zuordnung(Element.Arkan, Signal.HandHoch));
+            Assert.AreEqual(Technik.Bannkreis, DuellRegeln.Zuordnung(Element.Arkan, Signal.Stampfen));
+            Assert.AreEqual(Technik.Spiegelschild, DuellRegeln.Zuordnung(Element.Arkan, Signal.OffeneHand));
+        }
+
+        [Test]
+        public void JedesElementHatSchnellStarkKontrolleSchutz()
+        {
+            foreach (var e in DuellRegeln.Alle)
+            {
+                var t = DuellRegeln.Techniken(e);
+                for (var i = 0; i < 4; i++) Assert.AreEqual((Rolle)i, DuellRegeln.RolleVon(t[i]), t[i].ToString());
+                // genau die Kontroll-Technik hält fest, die anderen nicht
+                for (var i = 0; i < 4; i++)
+                    Assert.AreEqual(i == 2, DuellRegeln.KontrolleVon(t[i]).art != Kontrolle.Keine, t[i].ToString());
+                // die schnelle Technik ist billiger als die starke, die starke macht mehr Schaden
+                Assert.Less(DuellRegeln.Von(t[0]).Kosten, DuellRegeln.Von(t[1]).Kosten, e.ToString());
+                Assert.Greater(DuellRegeln.Von(t[1]).Schaden, DuellRegeln.Von(t[0]).Schaden, e.ToString());
+            }
+        }
+
+        [Test]
+        public void ComputerNimmtNieDasEigeneElement()
+        {
+            foreach (var e in DuellRegeln.Alle)
+                for (var z = 0f; z < 1f; z += 0.05f)
+                    Assert.AreNotEqual(e, DuellRegeln.AnderesElement(e, z));
+            Assert.AreEqual(Element.Arkan, DuellRegeln.AnderesElement(Element.Feuer, 0.999f));
+            Assert.AreEqual(Element.Erde, DuellRegeln.AnderesElement(Element.Feuer, 0f));
+        }
+
+        [Test]
+        public void EinschlagLandetWoGezieltWird()
+        {
+            var kopf = new Vector3(0f, 1.6f, 0f);
+            // 45 Grad nach unten: 1,6 m vor den Füßen
+            var p = DuellRegeln.Zielpunkt(kopf, new Vector3(0f, -1f, 1f), 0f);
+            Assert.That(p.z, Is.EqualTo(1.6f).Within(0.01f));
+            // flach nach vorn: volle Weite
+            var weit = DuellRegeln.Zielpunkt(kopf, Vector3.forward, 0f);
+            Assert.That(weit.z, Is.EqualTo(DuellRegeln.k_EinschlagWeite).Within(0.01f));
+            // knapp unter dem Horizont, Treffer weiter als die Weite: gekappt
+            var gekappt = DuellRegeln.Zielpunkt(kopf, new Vector3(0f, -0.1f, 1f), 0f);
+            Assert.That(gekappt.z, Is.EqualTo(DuellRegeln.k_EinschlagWeite).Within(0.01f));
+        }
+
+        [Test]
+        public void AusweichenErstWennVorbei()
+        {
+            var fuss = Vector3.zero;
+            var flug = new Vector3(0f, 0f, -1f);   // kommt von vorn (z positiv) auf mich zu
+            Assert.IsFalse(DuellRegeln.IstVorbei(new Vector3(0.5f, 1.4f, 2f), fuss, flug));
+            Assert.IsFalse(DuellRegeln.IstVorbei(new Vector3(0.5f, 1.4f, 0f), fuss, flug));
+            Assert.IsTrue(DuellRegeln.IstVorbei(new Vector3(0.5f, 1.4f, -0.6f), fuss, flug));
+        }
+
+        [Test]
+        public void SpiegelschildWirftNurGeschosseZurueck()
+        {
+            Assert.IsTrue(DuellRegeln.Spiegelt(Technik.Spiegelschild, Technik.Funke));
+            Assert.IsFalse(DuellRegeln.Spiegelt(Technik.Spiegelschild, Technik.Feuerwelle));
+            Assert.IsFalse(DuellRegeln.Spiegelt(Technik.Steinwand, Technik.Funke));
         }
 
         [Test]
@@ -77,10 +145,12 @@ namespace CardboardXR.Demos.Duell.Tests
         public void ZielhilfeNurNahAmBlick()
         {
             var ziel = new Vector3(0f, 0f, 4f);
+            // fast genau drauf (gut 1 Grad): rastet ein
+            var fast = new Vector3(0.02f, 0f, 1f);
+            Assert.That(Vector3.Angle(DuellRegeln.Zielrichtung(Vector3.zero, fast, ziel), ziel), Is.LessThan(0.01f));
+            // 17 Grad daneben: fliegt daneben, keine Zielsuche mehr
             var schraeg = new Vector3(0.3f, 0f, 1f);
-            Assert.That(Vector3.Angle(DuellRegeln.Zielrichtung(Vector3.zero, schraeg, ziel), ziel), Is.LessThan(0.01f));
-            var daneben = new Vector3(1f, 0f, 0.3f);
-            Assert.That(Vector3.Angle(DuellRegeln.Zielrichtung(Vector3.zero, daneben, ziel), daneben), Is.LessThan(0.01f));
+            Assert.That(Vector3.Angle(DuellRegeln.Zielrichtung(Vector3.zero, schraeg, ziel), schraeg), Is.LessThan(0.01f));
         }
 
         [Test]

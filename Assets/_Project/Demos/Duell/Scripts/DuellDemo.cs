@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace CardboardXR.Demos.Duell
 {
-    // Elementduell im Zimmer (Mixed Reality): du wählst dein Element (Feuer, Erde oder Blitz), schaust auf
+    // Elementduell im Zimmer (Mixed Reality): du wählst dein Element (Feuer, Erde, Blitz, Luft, Arkan), schaust auf
     // den Boden in die Richtung, in der der Gegner stehen soll, und pinchst. Der Computer-Bändiger hat
     // ein anderes Element. Jedes Element hat vier Techniken, ausgelöst mit dem Körper (DuellEingabe,
     // Zuordnung in DuellRegeln). Ausweichen: wirklich zur Seite gehen oder ducken. Das Panel links hat
@@ -28,6 +28,8 @@ namespace CardboardXR.Demos.Duell
         DuellHaende m_Haende;
         DuellRahmen m_Rahmen;
         AudioSource m_Musik;
+        DuellHud.Technikkarte m_Karte;
+        DuellHud.Fadenkreuz m_Kreuz;
 
         public override void OnDemoEnter(CoreServices core)
         {
@@ -56,6 +58,7 @@ namespace CardboardXR.Demos.Duell
             if (m_Rahmen != null) Destroy(m_Rahmen.gameObject);
             if (m_Spiel != null) Destroy(m_Spiel.gameObject);
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
+            KampfAnzeigenWeg();
             DuellHud.Zeit.Zuruecksetzen();
             Debug.Log("[Duell] Verlassen");
         }
@@ -68,12 +71,10 @@ namespace CardboardXR.Demos.Duell
         {
             if (m_Hinweis != null) Destroy(m_Hinweis.gameObject);
             const float abstand = 1.5f;
-            m_Hinweis = WorldUi.Panel("Duell Wahl", transform, new Vector2(520f, 230f), abstand);
-            M3.Text("Titel", m_Hinweis, "Wähle dein Element", M3Theme.Type.TitleMedium, new Vector2(0f, 80f), new Vector2(480f, 40f));
-            M3.Button("Feuer", m_Hinweis, "Feuer", M3Button.Variant.Filled, new Vector2(-165f, 15f), () => Waehle(Element.Feuer), "local_fire_department", 150f);
-            M3.Button("Erde", m_Hinweis, "Erde", M3Button.Variant.Filled, new Vector2(0f, 15f), () => Waehle(Element.Erde), "front_hand", 150f);
-            M3.Button("Blitz", m_Hinweis, "Blitz", M3Button.Variant.Filled, new Vector2(165f, 15f), () => Waehle(Element.Blitz), "bolt", 150f);
-            M3.Text("Tipp", m_Hinweis, "Jedes Element hat vier eigene Techniken.", M3Theme.Type.BodyMedium, new Vector2(0f, -65f), new Vector2(480f, 30f));
+            m_Hinweis = WorldUi.Panel("Duell Wahl", transform, new Vector2(540f, 290f), abstand);
+            M3.Text("Titel", m_Hinweis, "Wähle dein Element", M3Theme.Type.TitleMedium, new Vector2(0f, 110f), new Vector2(480f, 40f));
+            ElementKnoepfe(m_Hinweis, 50f, Waehle);
+            M3.Text("Tipp", m_Hinweis, "Jedes Element: schnell, stark, Kontrolle, Schutz.", M3Theme.Type.BodyMedium, new Vector2(0f, -112f), new Vector2(500f, 30f));
             WorldUi.PlaceInFront(m_Hinweis, m_Core.Head, abstand, -10f);
         }
 
@@ -102,7 +103,7 @@ namespace CardboardXR.Demos.Duell
             var weg = platziert.transform.position - fuss; weg.y = 0f;
             if (weg.sqrMagnitude < 0.01f) { weg = m_Core.Head.forward; weg.y = 0f; }
             var gegnerFuss = fuss + weg.normalized * Mathf.Max(weg.magnitude, 5f);
-            var gegnerElement = (Element)(((int)m_Element + Random.Range(1, 3)) % 3);
+            var gegnerElement = DuellRegeln.AnderesElement(m_Element, Random.value);
             m_Spiel = DuellSpiel.Bauen(platziert.transform, m_Core.Head, fuss, gegnerFuss, m_Element, gegnerElement);
             m_Spiel.Meldung += text => { if (m_Meldung != null) m_Meldung.text = text; };
             m_Spiel.SpielerGetroffen += _ => { m_RandBis = Time.time + 0.35f; CardboardXR.Demos.Gemeinsam.Fackel.Blitzen(Color.red); };
@@ -110,6 +111,7 @@ namespace CardboardXR.Demos.Duell
             m_Hinweis = null;
             BauePanel();
             if (m_Leisten == null) m_Leisten = DuellHud.Leisten.Bauen();
+            KampfAnzeigen();
             m_Spiel.Neustart(true);
             m_Eingabe.Aktiv = true;
             if (m_Musik == null) m_Musik = DuellKlang.Musik(m_Assets.MusikDuell, transform, 0.28f);
@@ -124,6 +126,7 @@ namespace CardboardXR.Demos.Duell
             if (!t.HasValue) return;
             if (m_Spiel.Wirken(t.Value, wo, m_Eingabe.Zielrichtung))
             {
+                if (m_Haende != null) m_Haende.Wirken();
                 m_LetzteGeste = $"{DuellRegeln.Name(t.Value)} ({s})";
                 if (s == Signal.Schnipsen && m_Element == Element.Feuer) DuellFx.Entzuenden(wo);
             }
@@ -141,12 +144,7 @@ namespace CardboardXR.Demos.Duell
         {
             if (m_Rand != null) DuellHudRand.Zeigen(m_Rand, m_RandBis);
             if (m_Spiel == null || m_Status == null) return;
-            if (m_Leisten != null)
-            {
-                m_Leisten.Leben = m_Spiel.SpielerLeben / (float)DuellRegeln.k_Leben;
-                m_Leisten.Kraft = m_Spiel.SpielerKraft / DuellRegeln.k_KraftMax;
-                m_Leisten.Kombo = m_Spiel.Kombo;
-            }
+            FuelleLeisten(m_Leisten, m_Spiel);
             m_Eingabe.Aktiv = m_Spiel.Laeuft && !m_Spiel.Pausiert;
             m_Status.text = $"Du {m_Spiel.SpielerLeben}   ·   {m_Spiel.GegnerName} ({DuellRegeln.Name(m_Spiel.GegnerElement)}) {m_Spiel.GegnerLeben}   ·   {m_Spiel.SiegeSpieler}:{m_Spiel.SiegeGegner}";
             m_Sensoren.text = $"Kraft {m_Spiel.SpielerKraft:F0}   ·   {(m_Eingabe.HandErkannt ? "Hand" : "keine Hand")}   ·   {m_Eingabe.MikroStatus} {m_Eingabe.MikroSpitze:F2}   ·   Stoß {m_Eingabe.StossSpitze:F2} g   ·   {CardboardXR.Demos.Gemeinsam.Fackel.Zustand}" +
@@ -170,22 +168,59 @@ namespace CardboardXR.Demos.Duell
             M3.Button("Neu", m_Panel, "Neues Duell", M3Button.Variant.Outlined, new Vector2(-110f, -46f), () => m_Spiel?.Neustart(true), "replay", 200f);
             M3.Button("Versetzen", m_Panel, "Neu aufstellen", M3Button.Variant.Outlined, new Vector2(110f, -46f), Versetzen, "my_location", 200f);
             m_Sensoren = M3.Text("Sensoren", m_Panel, "", M3Theme.Type.BodyMedium, new Vector2(0f, -100f), new Vector2(440f, 44f));
-            M3.Text("Tipp", m_Panel, Bewegungen(m_Element), M3Theme.Type.BodyMedium, new Vector2(0f, -160f), new Vector2(440f, 60f));
-            WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -28f, -55f);
+            M3.Text("Tipp", m_Panel, "Blick nach unten: deine Techniken", M3Theme.Type.BodyMedium, new Vector2(0f, -160f), new Vector2(440f, 40f));
+            WorldUi.PlaceInFront(m_Panel, m_Core.Head, abstand, -42f, -55f);
         }
 
-        public static string Icon(Technik t) => DuellRegeln.Von(t).Art switch
+        public static string Icon(Technik t) => DuellRegeln.Von(t).Art == Art.Schild ? "shield" : Icon(DuellRegeln.Von(t).Element);
+
+        public static string Icon(Element e) => e switch
         {
-            Art.Schild => "shield",
-            _ => DuellRegeln.Von(t).Element switch { Element.Feuer => "local_fire_department", Element.Erde => "front_hand", _ => "bolt" },
+            Element.Feuer => "local_fire_department",
+            Element.Erde => "front_hand",
+            Element.Blitz => "bolt",
+            Element.Luft => "refresh",
+            _ => "auto_awesome",
         };
 
-        public static string Bewegungen(Element e) => e switch
+        // Fünf Element-Knöpfe in zwei Reihen, oben drei, unten zwei.
+        public static void ElementKnoepfe(RectTransform panel, float oben, System.Action<Element> wahl)
         {
-            Element.Feuer => "Schnipsen: Funke · zweimal Schnipsen oder Stoß: Drache\nStampfen: Feuerwelle · Hand offen halten: Schild\nFackel: kurz Funke, doppelt Drache, lang Feuerwelle",
-            Element.Erde => "Faust nach vorn: Steinfaust · Stampfen: Stachelwelle\nHand hochreißen: Felssäule · Hand offen halten: Wand\nFackel: kurz Steinfaust, doppelt Stachelwelle, lang Säule",
-            _ => "Zeigen: Blitzstrahl · Schnipsen: Kugelblitz\nStampfen: Donnerschlag · Hand offen halten: Schild\nFackel: kurz Strahl, doppelt Kugelblitz, lang Donner",
-        };
+            var alle = DuellRegeln.Alle;
+            for (var i = 0; i < alle.Length; i++)
+            {
+                var e = alle[i];
+                var pos = i < 3 ? new Vector2((i - 1) * 170f, oben) : new Vector2((i - 3.5f) * 170f, oben - 64f);
+                M3.Button(e.ToString(), panel, DuellRegeln.Name(e), M3Button.Variant.Filled, pos, () => wahl(e), Icon(e), 155f);
+            }
+        }
+
+        // Leisten mit dem Stand des Spiels füttern.
+        public static void FuelleLeisten(DuellHud.Leisten l, DuellSpiel s)
+        {
+            if (l == null || s == null) return;
+            l.Leben = s.SpielerLeben / (float)DuellRegeln.k_Leben;
+            l.GegnerLeben = s.GegnerLeben / (float)DuellRegeln.k_Leben;
+            l.Kraft = s.SpielerKraft / DuellRegeln.k_KraftMax;
+            l.Kombo = s.Kombo;
+            l.SiegeSpieler = s.SiegeSpieler; l.SiegeGegner = s.SiegeGegner;
+            l.GegnerName = s.GegnerName.ToUpperInvariant();
+        }
+
+        void KampfAnzeigen()
+        {
+            KampfAnzeigenWeg();
+            m_Karte = DuellHud.Technikkarte.Bauen(m_Element);
+            m_Karte.Zeigen(7f);
+            m_Kreuz = DuellHud.Fadenkreuz.Bauen(() => m_Eingabe.Zielrichtung, (von, r) => m_Spiel != null && m_Spiel.ZieltAufGegner(von, r), DuellRegeln.Farbe(m_Element));
+        }
+
+        void KampfAnzeigenWeg()
+        {
+            if (m_Karte != null) Destroy(m_Karte.gameObject);
+            if (m_Kreuz != null) Destroy(m_Kreuz.gameObject);
+            m_Karte = null; m_Kreuz = null;
+        }
 
         void Versetzen()
         {
@@ -196,6 +231,7 @@ namespace CardboardXR.Demos.Duell
             m_Core.Placer.RemoveAll();
             if (m_Panel != null) Destroy(m_Panel.gameObject);
             if (m_Leisten != null) Destroy(m_Leisten.gameObject);
+            KampfAnzeigenWeg();
             DuellHud.Zeit.Zuruecksetzen();
             m_Panel = null; m_Status = null; m_Meldung = null; m_Sensoren = null; m_Leisten = null;
             BaueWahl();
