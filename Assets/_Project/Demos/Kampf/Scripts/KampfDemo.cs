@@ -123,6 +123,7 @@ namespace CardboardXR.Demos.Kampf
             if (m_EigenesOhr != null) Destroy(m_EigenesOhr);
             KampfSprache.Stoppen();
             if (m_Fackel) { Gemeinsam.Fackel.Ereignis -= OnFackel; m_Fackel = false; }
+            Gemeinsam.LedVerfolgung.Stoppen();
             Debug.Log("[Kampf] Verlassen");
         }
 
@@ -157,6 +158,8 @@ namespace CardboardXR.Demos.Kampf
             Gemeinsam.Fackel.Starten();
             Gemeinsam.Fackel.Ereignis += OnFackel;
             Gemeinsam.Fackel.Farbe(k_FackelOrange);
+            // Die Kamera verfolgt die Fackel-LED (Magenta): nach links oder rechts wischen ist Ausweichen
+            Gemeinsam.LedVerfolgung.Starten(m_Core.Head);
         }
 
         void OnFackel(Gemeinsam.FackelEreignis e)
@@ -337,6 +340,12 @@ namespace CardboardXR.Demos.Kampf
         // verloren, beginnt die Messung neu, es wird nichts ausgelöst.
         void Gesten()
         {
+            var wisch = Gemeinsam.LedVerfolgung.NaechsterWisch();
+            if (wisch is Gemeinsam.Wisch.Links or Gemeinsam.Wisch.Rechts && m_Spiel != null && m_Spiel.Laeuft && !m_Spiel.Pausiert)
+            {
+                Ausloesen(wisch == Gemeinsam.Wisch.Rechts ? Geste.WischenRechts : Geste.WischenLinks);
+                return;
+            }
             var hand = m_Core.HandTracker;
             var t = Time.time;
             var erkannt = hand != null && hand.IsTracking && !hand.IsPaused;

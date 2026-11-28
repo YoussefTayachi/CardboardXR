@@ -62,6 +62,7 @@ namespace CardboardXR.Demos.Duell
             m_Acc = Accelerometer.current;
             if (m_Acc != null && !m_Acc.enabled) { InputSystem.EnableDevice(m_Acc); m_AccSelbstAn = true; }
             StartCoroutine(MikroStarten());
+            Gemeinsam.LedVerfolgung.Starten(core.Head);
             Fackel.Starten();
             Fackel.Ereignis += OnFackel;
             Debug.Log($"[Duell] Eingabe bereit, Beschleunigungssensor {(m_Acc != null ? "da" : "fehlt")}");
@@ -77,12 +78,16 @@ namespace CardboardXR.Demos.Duell
         public void Beenden()
         {
             Fackel.Ereignis -= OnFackel;
+            Gemeinsam.LedVerfolgung.Stoppen();
             if (m_Mikro != null) Microphone.End(null);
             m_Mikro = null;
             if (m_AccSelbstAn && m_Acc != null) InputSystem.DisableDevice(m_Acc);
         }
 
         void OnDestroy() => Beenden();
+
+        // Wohin gezielt wird: die Fackel-LED, wenn sie zu sehen ist, sonst der Blick.
+        public Vector3 Zielrichtung => Gemeinsam.LedVerfolgung.Ziel(m_Core.Head);
 
         // Wo eine Technik entsteht: an der Hand, wenn sie eben noch zu sehen war, sonst vor dem Kopf.
         public Vector3 Entstehung()
@@ -141,7 +146,17 @@ namespace CardboardXR.Demos.Duell
                 else if (t - h.Zuletzt > DuellGesten.k_Aussetzer) h.Weg.Clear();
                 while (h.Weg.Count > 0 && t - h.Weg[0].zeit > 0.6f) h.Weg.RemoveAt(0);
             }
-            if (!Aktiv) { foreach (var h in m_Haende) h.ZeigenSeit = -1f; return; }
+            if (!Aktiv) { foreach (var h in m_Haende) h.ZeigenSeit = -1f; while (Gemeinsam.LedVerfolgung.NaechsterWisch() != Gemeinsam.Wisch.Keiner) { } return; }
+
+            // Fackel-LED gewischt: hoch ist Hand hochreißen, runter ist Stampfen, zur Seite ein Stoß
+            var wisch = Gemeinsam.LedVerfolgung.NaechsterWisch();
+            if (wisch != Gemeinsam.Wisch.Keiner && t >= m_Gesperrt)
+            {
+                var wo = m_Core.Head.position + Gemeinsam.LedVerfolgung.Richtung * 0.45f;
+                var signal = wisch switch { Gemeinsam.Wisch.Hoch => Signal.HandHoch, Gemeinsam.Wisch.Runter => Signal.Stampfen, _ => Signal.Stoss };
+                Melden(signal, wo, $"LED {wisch}", false);
+                return;
+            }
 
             if (knall)
             {

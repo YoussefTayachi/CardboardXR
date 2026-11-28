@@ -185,7 +185,7 @@ namespace CardboardXR.Demos.Arena
             if (m_Spiel == null || !m_Spiel.Laeuft || m_Spiel.Pausiert) return;
             var t = DuellRegeln.Zuordnung(m_Element, s);
             if (!t.HasValue) return;
-            if (m_Spiel.Wirken(t.Value, wo, m_Core.Head.forward) && s == Signal.Schnipsen && m_Element == Duell.Element.Feuer)
+            if (m_Spiel.Wirken(t.Value, wo, m_Eingabe.Zielrichtung) && s == Signal.Schnipsen && m_Element == Duell.Element.Feuer)
                 DuellFx.Entzuenden(wo);
         }
 

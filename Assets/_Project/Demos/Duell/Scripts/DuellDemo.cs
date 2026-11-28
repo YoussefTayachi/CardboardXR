@@ -122,7 +122,7 @@ namespace CardboardXR.Demos.Duell
             if (m_Spiel == null || !m_Spiel.Laeuft || m_Spiel.Pausiert) return;
             var t = DuellRegeln.Zuordnung(m_Element, s);
             if (!t.HasValue) return;
-            if (m_Spiel.Wirken(t.Value, wo, m_Core.Head.forward))
+            if (m_Spiel.Wirken(t.Value, wo, m_Eingabe.Zielrichtung))
             {
                 m_LetzteGeste = $"{DuellRegeln.Name(t.Value)} ({s})";
                 if (s == Signal.Schnipsen && m_Element == Element.Feuer) DuellFx.Entzuenden(wo);

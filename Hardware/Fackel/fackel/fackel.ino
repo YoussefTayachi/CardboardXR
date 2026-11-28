@@ -8,7 +8,8 @@
 //   Ereignis  7a1e0004-...  melden: 1 Byte, 1 kurz, 2 lang (ab 0,5 s), 3 doppelt
 //
 // Atom Lite: Knopf an GPIO 39 (gedrückt = LOW), LED SK6812 an GPIO 27.
-// Ohne Verbindung atmet die LED blau, verbunden zeigt sie die Spielfarbe, gedrückt blitzt sie weiß.
+// Ohne Verbindung atmet die LED blau, verbunden zeigt sie die Spielfarbe in voller Helligkeit (die App
+// setzt Magenta, damit die Kamera die LED findet, siehe LedVerfolgung).
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLE2902.h>
@@ -24,13 +25,13 @@ static const char* EREIGNIS = "7a1e0004-5c3a-4e8b-9f1d-6a2b0c4d8e01";
 BLECharacteristic* gKnopf;
 BLECharacteristic* gEreignis;
 volatile bool gVerbunden = false;
-uint8_t gFarbe[3] = {255, 120, 30};
+uint8_t gFarbe[3] = {255, 0, 255};
 
 bool gGedrueckt = false;
 uint32_t gWechsel = 0, gDrueckAb = 0, gLetztesKurz = 0;
 bool gKurzWartet = false;
 
-void led(uint8_t r, uint8_t g, uint8_t b) { rgbLedWrite(LED_PIN, r / 3, g / 3, b / 3); }   // ein Drittel: hell genug, schont den Akku
+void led(uint8_t r, uint8_t g, uint8_t b) { rgbLedWrite(LED_PIN, r, g, b); }   // volle Helligkeit: die Kamera sucht die LED
 
 class Verbindung : public BLEServerCallbacks {
   void onConnect(BLEServer*) override { gVerbunden = true; Serial.println("[Fackel] verbunden"); }
@@ -100,7 +101,9 @@ void loop() {
   // kurzer Druck erst melden, wenn kein zweiter folgt
   if (gKurzWartet && !gGedrueckt && jetzt - gLetztesKurz >= 350) { melden(gEreignis, 1); gKurzWartet = false; }
 
-  if (gGedrueckt) led(255, 255, 255);
+  // gedrückt: dieselbe Farbe, nur ohne Abschwächung, damit die Kamera sie weiter findet
+  if (gGedrueckt && gVerbunden) led(gFarbe[0], gFarbe[1], gFarbe[2]);
+  else if (gGedrueckt) led(255, 255, 255);
   else if (gVerbunden) led(gFarbe[0], gFarbe[1], gFarbe[2]);
   else {
     float a = 0.5f + 0.5f * sinf(jetzt / 600.0f);

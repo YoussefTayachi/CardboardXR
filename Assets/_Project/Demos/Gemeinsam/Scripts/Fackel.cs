@@ -75,16 +75,21 @@ namespace CardboardXR.Demos.Gemeinsam
 
         public static int NaechstesEreignis() => s_Warteschlange.Count > 0 ? s_Warteschlange.Dequeue() : 0;
 
+        // Solange die LED-Verfolgung läuft, bleibt die LED in der Suchfarbe (Magenta): andere Farben und
+        // Blitzen würden die Kamera die LED verlieren lassen. Die Spielfarbe wird gemerkt.
+        public static Color? FesteFarbe { get; set; }
+
         // LED-Farbe; wird nachgereicht, wenn die Fackel erst später verbunden ist.
         public static void Farbe(Color c)
         {
-            s_Farbe = c;
+            s_Farbe = FesteFarbe ?? c;
             FackelFarbe(s_Farbe.r, s_Farbe.g, s_Farbe.b);
         }
 
         // Kurz in einer anderen Farbe aufleuchten, dann zurück zur gesetzten Farbe.
         public static void Blitzen(Color c, float dauer = 0.25f)
         {
+            if (FesteFarbe.HasValue) return;
             FackelFarbe((int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255));
             if (s_Instanz == null) return;
             s_Instanz.CancelInvoke(nameof(Zurueck));

@@ -14,6 +14,9 @@ Der M5Stack **Atom Lite** (aus dem Sesame-Projekt) als Funk-Controller für alle
 | Farbe | `7a1e0003-...` | schreiben | 3 Byte R, G, B |
 | Ereignis | `7a1e0004-...` | melden | 1 Byte: 1 kurz, 2 lang (ab 0,5 s), 3 doppelt |
 
+## LED-Verfolgung (28.11.)
+Die LED leuchtet jetzt in voller Helligkeit und Magenta, damit die iPhone-Kamera sie findet (`Assets/_Project/Demos/Gemeinsam/Scripts/LedVerfolgung.cs`). Gedrückt bleibt sie in der Farbe statt weiß. Eingebaut: Monsterkampf (Wischen links/rechts ist Ausweichen), Elementduell und Elementarena (Zielen mit der LED, Wischen hoch ist Hand hochreißen, runter Stampfen, seitlich Stoß).
+
 ## Aufspielen (Windows)
 arduino-cli liegt in `%LOCALAPPDATA%\arduino-cli\arduino-cli.exe`, Atom Lite meldet sich als FTDI (bei Youssef COM4). Upload **nur mit 115200**, schneller bricht der FTDI-Chip ab.
 ```bash

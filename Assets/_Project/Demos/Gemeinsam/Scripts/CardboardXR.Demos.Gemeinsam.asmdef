@@ -1,7 +1,11 @@
 {
     "name": "CardboardXR.Demos.Gemeinsam",
     "rootNamespace": "CardboardXR.Demos.Gemeinsam",
-    "references": [],
+    "references": [
+        "CardboardXR.Hands",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.ARSubsystems"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
